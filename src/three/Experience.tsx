@@ -3,16 +3,20 @@ import { Sky } from '@react-three/drei'
 import World from './World'
 import CameraRig from './CameraRig'
 import type { TerrainMeta } from './world/loadWorld'
-import { FOG_COLOR, FOG_DENSITY, SUN_COLOR, SUN_DIR } from './env'
+import Post from './Post'
+import { FOG_COLOR, FOG_FAR, FOG_NEAR, SUN_COLOR, SUN_DIR } from './env'
 
 const SUN_POS = SUN_DIR.clone().multiplyScalar(2500)
+
+/** celular / tela pequena: sem pós-processamento (briefing, §7) */
+const LITE = typeof window !== 'undefined' && window.matchMedia('(max-width: 720px), (pointer: coarse)').matches
 
 export default function Experience({ onMeta }: { onMeta?: (m: TerrainMeta) => void }) {
   return (
     <Canvas
       shadows
       dpr={[1, 1.75]}
-      camera={{ fov: 38, near: 1, far: 30000, position: [-700, 300, 650] }}
+      camera={{ fov: 36, near: 1, far: 30000, position: [200, 1500, 800] }}
       gl={{ antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: true }}
       onCreated={(state) => {
         // só em dev: permite inspecionar a cena pelo console / Playwright
@@ -20,7 +24,7 @@ export default function Experience({ onMeta }: { onMeta?: (m: TerrainMeta) => vo
       }}
     >
       <color attach="background" args={[FOG_COLOR]} />
-      <fogExp2 attach="fog" args={[FOG_COLOR, FOG_DENSITY]} />
+      <fog attach="fog" args={[FOG_COLOR, FOG_NEAR, FOG_FAR]} />
       <Sky
         distance={20000}
         sunPosition={SUN_DIR.toArray()}
@@ -47,6 +51,7 @@ export default function Experience({ onMeta }: { onMeta?: (m: TerrainMeta) => vo
       />
       <World onMeta={onMeta} />
       <CameraRig />
+      {!LITE && <Post />}
     </Canvas>
   )
 }

@@ -5,8 +5,7 @@
  *
  *   public/terrain/water-mask.png        R = água (suave, para o shader) · G = id do corpo d'água
  *   public/terrain/elevation-carved.bin  relevo com o leito escavado sob a água (Float32, igual ao elevation.bin)
- *   public/terrain/trees.bin             Float32 [x, z, escala, variação] por árvore, em metros locais
- *   public/terrain/meta.json             ganha as chaves `water` e `trees`
+ *   public/terrain/meta.json             ganha a chave `water`
  *
  * Máscara do rio: o polígono do OSM não estava acessível (Overpass), e uma máscara
  * tirada do próprio satélite casa pixel a pixel com a textura. Critérios:
@@ -16,7 +15,7 @@
  * Depois: fechamento morfológico (pontes, barcos), descarte de manchas pequenas,
  * e nível próprio por corpo d'água (percentil baixo do relevo sob a mancha).
  *
- * Mata ciliar: pixels de mata (verde escuro e texturizado) a até --riparian m da água.
+ * Sem vegetação instanciada: o satélite já mostra as árvores.
  *
  * Uso: npm run bake:env [-- --debug]   (--debug grava sobreposições em .cache/debug/)
  */
@@ -39,10 +38,6 @@ for (let i = 2; i < process.argv.length; i++) {
 const N = 1024 // resolução de trabalho (~2,9 m/px em 3 km)
 const MAX_WATER_ALT = Number(args['max-water-alt'] ?? 545) // m; platô do loteamento ≈ 580 m
 const MIN_WATER_AREA = Number(args['min-water-area'] ?? 15000) // m²; descarta açudes/sombras pequenas
-const RIPARIAN_M = Number(args.riparian ?? 220) // faixa de mata ciliar a partir da margem
-const TREE_SPACING = Number(args['tree-spacing'] ?? 7) // m entre candidatos a árvore
-const MAX_TREE_RADIUS = Number(args['max-tree-radius'] ?? 1250) // m; além disso a borda some na névoa
-const SITE_CLEAR_RADIUS = 260 // m em volta da origem (loteamento) sem árvores
 
 const meta = JSON.parse(await fs.readFile(path.join(DIR, 'meta.json'), 'utf8'))
 const SIZE = meta.sizeMeters
@@ -255,39 +250,7 @@ for (let j = 0; j < GRID; j++)
 await fs.writeFile(path.join(DIR, 'elevation-carved.bin'), Buffer.from(carved.buffer))
 console.log('  ✔ elevation-carved.bin')
 
-// ---------- 4) mata ciliar ----------
-const forest = new Uint8Array(N * N)
-for (let i = 0; i < N * N; i++) {
-  const r = rgb[i * 3], g = rgb[i * 3 + 1], b = rgb[i * 3 + 2]
-  const blue = (b - r) / (g + 1)
-  forest[i] = !water[i] && g >= r && g >= b * 0.95 && lum[i] < 72 && blue < 0.3 && texture[i] > 4 && waterDist[i] * PX < RIPARIAN_M ? 1 : 0
-}
-// limpa ruído (cafezal em linhas também é verde-escuro e texturizado, mas fica longe do rio)
-const forestClean = dilate(erode(forest, 1), 1)
-
-// amostragem em grade com jitter determinístico
-let seed = 1337
-const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
-const trees = []
-const stepPx = TREE_SPACING / PX
-for (let gy = 0; gy < N; gy += stepPx)
-  for (let gx = 0; gx < N; gx += stepPx) {
-    const x = Math.min(N - 1, Math.round(gx + (rand() - 0.5) * stepPx))
-    const y = Math.min(N - 1, Math.round(gy + (rand() - 0.5) * stepPx))
-    const jitterKeep = rand()
-    if (!forestClean[idx(x, y)] || jitterKeep < 0.12) continue
-    const lx = x * PX - SIZE / 2
-    const lz = y * PX - SIZE / 2
-    const r = Math.hypot(lx, lz)
-    if (r > MAX_TREE_RADIUS || r < SITE_CLEAR_RADIUS) continue
-    // mais perto da água, árvores maiores
-    const near = 1 - Math.min(1, (waterDist[idx(x, y)] * PX) / RIPARIAN_M)
-    trees.push(lx, lz, 0.75 + rand() * 0.5 + near * 0.25, rand())
-  }
-await fs.writeFile(path.join(DIR, 'trees.bin'), Buffer.from(new Float32Array(trees).buffer))
-console.log(`  ✔ trees.bin (${trees.length / 4} árvores)`)
-
-// ---------- 5) meta ----------
+// ---------- 4) meta ----------
 meta.elevation.rawFile = 'elevation.bin'
 meta.elevation.file = 'elevation-carved.bin'
 meta.water = {
@@ -296,7 +259,7 @@ meta.water = {
   method: 'satélite (cor + textura) + relevo',
   bodies,
 }
-meta.trees = { file: 'trees.bin', stride: 4, count: trees.length / 4, layout: ['x', 'z', 'scale', 'variation'] }
+delete meta.trees
 await fs.writeFile(path.join(DIR, 'meta.json'), JSON.stringify(meta, null, 2))
 console.log('  ✔ meta.json')
 
@@ -306,12 +269,6 @@ if (args.debug) {
   const ov = Buffer.from(rgb)
   for (let i = 0; i < N * N; i++) {
     if (water[i]) { ov[i * 3] = 40; ov[i * 3 + 1] = 140; ov[i * 3 + 2] = 255 }
-    else if (forestClean[i]) { ov[i * 3] = 255; ov[i * 3 + 1] = 60; ov[i * 3 + 2] = 160 }
-  }
-  for (let t = 0; t < trees.length; t += 4) {
-    const x = Math.round((trees[t] + SIZE / 2) / PX), y = Math.round((trees[t + 1] + SIZE / 2) / PX)
-    const i = idx(Math.min(N - 1, x), Math.min(N - 1, y))
-    ov[i * 3] = 255; ov[i * 3 + 1] = 255; ov[i * 3 + 2] = 0
   }
   await sharp(ov, { raw: { width: N, height: N, channels: 3 } }).png().toFile(path.join(DEBUG_DIR, 'overlay.png'))
   console.log(`  debug: ${path.join(DEBUG_DIR, 'overlay.png')}`)

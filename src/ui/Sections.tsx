@@ -14,32 +14,36 @@ export default function Sections({ attribution }: { attribution: string }) {
       <section className="panel panel--hero" id="inicio">
         <div className="copy" data-reveal>
           <p className="eyebrow">Vila Tibiriçá · Piraju/SP</p>
-          <h1>Um novo horizonte em Piraju/SP</h1>
-          <p className="lead">O lugar certo para morar ou investir, às margens do Rio Paranapanema.</p>
+          <h1>
+            O lugar certo para
+            <br />
+            morar ou <span className="hl">Investir</span>
+          </h1>
+          <p className="lead">Um novo horizonte em Piraju/SP, às margens do Rio Paranapanema.</p>
         </div>
         <span className="scroll-hint">Role para descer</span>
       </section>
 
-      <section className="panel panel--left" id="bairro">
+      <section className="panel panel--left panel--bottom" id="bairro">
         <div className="glass copy" data-reveal>
           <p className="eyebrow">232 lotes · terreno plano</p>
-          <h2>Um bairro pensado do zero</h2>
+          <h2>Um bairro pensado do <span className="hl">zero</span></h2>
           <p>Dois tamanhos, infinitas possibilidades: lotes de 160 m² e 250 m², residenciais e mistos, com áreas verdes e institucionais.</p>
         </div>
       </section>
 
-      <section className="panel panel--right" id="rio">
+      <section className="panel panel--left" id="rio">
         <div className="glass copy" data-reveal>
           <p className="eyebrow">Localização &amp; Lazer</p>
-          <h2>O rio a poucos passos</h2>
+          <h2>O rio a poucos <span className="hl">passos</span></h2>
           <p>O Rio Paranapanema a leste e a marina a poucos metros: lazer de fim de tarde na porta de casa.</p>
         </div>
       </section>
 
-      <section className="panel panel--left" id="escolha">
+      <section className="panel panel--left panel--bottom" id="escolha">
         <div className="glass copy" data-reveal>
           <p className="eyebrow">Mapa interativo</p>
-          <h2>Escolha o seu lote</h2>
+          <h2>Escolha o seu <span className="hl">lote</span></h2>
           <ul className="legend">
             <li><i className="dot dot--livre" /> Disponível</li>
             <li><i className="dot dot--reservado" /> Reservado</li>
@@ -53,7 +57,7 @@ export default function Sections({ attribution }: { attribution: string }) {
       <section className="panel panel--center" id="reserva">
         <div className="glass copy" data-reveal>
           <p className="eyebrow">Vagas limitadas • Sem custo para reservar</p>
-          <h2>Garanta prioridade no seu lote</h2>
+          <h2>Garanta prioridade<br /> no seu <span className="hl">lote</span></h2>
           <form className="form" onSubmit={(e) => e.preventDefault()}>
             <input name="nome" placeholder="Nome" autoComplete="name" required />
             <input name="whatsapp" placeholder="Celular / WhatsApp (14)" inputMode="tel" autoComplete="tel" required />

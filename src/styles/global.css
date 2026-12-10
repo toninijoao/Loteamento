@@ -1,19 +1,28 @@
 :root {
-  --agua: #1f9e8a;
-  --misto: #f0a04b;
-  --institucional: #f5d76e;
-  --reservado: #f5d76e;
-  --vendido: #2b2b2b;
-  --tinta: #0f1d1c;
-  --papel: #f4f1ea;
-  --vidro: rgba(244, 241, 234, 0.62);
+  /* paleta oficial (mesmos valores em src/theme/palette.ts, usados nos lotes 3D) */
+  --brand-blue: oklch(58% .12 240);
+  --brand-green: oklch(62% .13 135);
+  --brand-green-dark: oklch(48% .12 138);
+  --brand-ink: oklch(18% .02 40);
+  --brand-paper: oklch(97% .01 85);
+  --brand-sun: oklch(82% .16 78);
+  /* derivado do sun: contorno dos lotes mistos (o laranja do mapa oficial) */
+  --brand-sun-deep: oklch(68% .17 55);
+
+  /* status dos lotes */
+  --lote-disponivel: var(--brand-green);
+  --lote-reservado: var(--brand-sun);
+  --lote-vendido: var(--brand-ink);
+  --lote-misto: var(--brand-sun-deep);
+
+  --vidro: color-mix(in oklch, var(--brand-paper) 70%, transparent);
   --vidro-borda: rgba(255, 255, 255, 0.55);
-  --serif: 'Fraunces', Georgia, serif;
-  --sans: 'Manrope', system-ui, sans-serif;
+  --display: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 * { box-sizing: border-box; margin: 0; }
-html, body { background: #c9d6dc; color: var(--tinta); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+html, body { background: #9fb0a8; color: var(--brand-ink); font-family: var(--sans); font-weight: 400; -webkit-font-smoothing: antialiased; }
 
 .canvas-wrap { position: fixed; inset: 0; z-index: 0; }
 
@@ -28,13 +37,19 @@ html, body { background: #c9d6dc; color: var(--tinta); font-family: var(--sans);
 }
 .topbar__logo { height: 38px; width: auto; filter: drop-shadow(0 2px 10px rgba(0,0,0,.25)); }
 
-.panel { min-height: 100vh; display: flex; align-items: center; padding: 0 clamp(18px, 6vw, 96px); }
+.panel { min-height: 100vh; display: flex; align-items: center; padding: 0 clamp(24px, 8vw, 128px); }
 .panel--hero { flex-direction: column; justify-content: center; align-items: flex-start; position: relative; }
+/* véu suave à esquerda: o título fica legível sobre o satélite sem caixa */
+.panel--hero::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(90deg, rgba(20, 16, 12, .5) 0%, rgba(20, 16, 12, .22) 34%, rgba(20, 16, 12, 0) 52%);
+}
 .panel--right { justify-content: flex-end; }
 .panel--center { justify-content: center; }
+.panel--bottom { align-items: flex-end; padding-bottom: clamp(32px, 7vh, 72px); }
 
-.copy { max-width: 520px; }
-.panel--hero .copy { max-width: 760px; color: #fff; text-shadow: 0 2px 24px rgba(0, 0, 0, .35); }
+.copy { max-width: 460px; }
+.panel--hero .copy { max-width: min(560px, 40vw); color: var(--brand-paper); text-shadow: 0 1px 18px rgba(0, 0, 0, .3); }
 
 .glass {
   background: var(--vidro);
@@ -42,54 +57,72 @@ html, body { background: #c9d6dc; color: var(--tinta); font-family: var(--sans);
   -webkit-backdrop-filter: blur(14px) saturate(1.2);
   border: 1px solid var(--vidro-borda);
   border-radius: 22px;
-  padding: clamp(22px, 3vw, 36px);
-  box-shadow: 0 20px 60px rgba(15, 29, 28, .18);
+  padding: clamp(28px, 3.4vw, 44px);
+  box-shadow: 0 20px 60px rgba(30, 20, 10, .18);
 }
 
-.eyebrow { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; font-weight: 700; margin-bottom: 14px; opacity: .8; }
-h1, h2 { font-family: var(--serif); font-weight: 300; line-height: 1.02; letter-spacing: -.02em; }
-h1 { font-size: clamp(44px, 7.5vw, 104px); }
-h2 { font-size: clamp(32px, 4vw, 52px); margin-bottom: 14px; }
-.lead { font-size: clamp(17px, 1.6vw, 21px); margin-top: 20px; max-width: 520px; }
-p { line-height: 1.55; }
+.eyebrow { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; font-weight: 600; margin-bottom: 20px; opacity: .85; }
+h1, h2 { font-family: var(--display); font-weight: 400; line-height: .95; letter-spacing: .01em; }
+h1 { font-size: clamp(42px, 4.2vw, 68px); }
+h2 { font-size: clamp(32px, 3vw, 46px); margin-bottom: 18px; }
+/* palavra em destaque no título, como no site original */
+.hl { color: var(--brand-sun); }
+.glass .hl { color: var(--brand-green-dark); }
+.lead { font-size: clamp(16px, 1.3vw, 18px); margin-top: 26px; max-width: 420px; line-height: 1.6; font-weight: 500; opacity: .94; }
+p { line-height: 1.65; }
 .muted { opacity: .65; font-size: 14px; }
 
 .scroll-hint {
   position: absolute; bottom: 32px; left: 50%; transform: translateX(-50%);
-  color: #fff; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; opacity: .85;
+  color: var(--brand-paper); font-size: 12px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; opacity: .85;
 }
 
-.legend { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin: 16px 0; font-size: 14px; }
+.legend { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; margin: 24px 0; font-size: 14px; font-weight: 500; }
 .legend li { display: flex; align-items: center; gap: 8px; }
 .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
-.dot--livre { background: var(--agua); }
-.dot--reservado { background: var(--reservado); }
-.dot--vendido { background: var(--vendido); }
-.dot--misto { background: transparent; border: 2px solid var(--misto); }
+.dot--livre { background: var(--lote-disponivel); }
+.dot--reservado { background: var(--lote-reservado); }
+.dot--vendido { background: var(--lote-vendido); }
+.dot--misto { background: transparent; border: 2px solid var(--lote-misto); }
 
-.form { display: grid; gap: 10px; margin-top: 18px; }
+.form { display: grid; gap: 12px; margin-top: 26px; }
 .form input {
   font: inherit; padding: 14px 16px; border-radius: 12px;
-  border: 1px solid rgba(15, 29, 28, .15); background: rgba(255, 255, 255, .75);
+  border: 1px solid color-mix(in oklch, var(--brand-ink) 15%, transparent); background: rgba(255, 255, 255, .75);
 }
 .btn {
-  font: inherit; font-weight: 700; cursor: pointer; text-decoration: none;
+  font: inherit; font-weight: 600; cursor: pointer; text-decoration: none;
   padding: 14px 22px; border-radius: 999px; border: 0;
-  background: var(--agua); color: #fff; transition: transform .2s, background .2s;
+  background: var(--brand-green); color: #fff; transition: transform .2s, background .2s;
 }
-.btn:hover { transform: translateY(-1px); background: #188a78; }
+.btn:hover { transform: translateY(-1px); background: var(--brand-green-dark); }
 .btn--ghost { background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.6); backdrop-filter: blur(10px); padding: 10px 18px; font-size: 14px; }
 
 .footer {
   pointer-events: auto;
   display: flex; flex-wrap: wrap; gap: 24px; justify-content: space-between; align-items: flex-end;
-  padding: 40px clamp(18px, 6vw, 96px); background: var(--papel); font-size: 13px;
+  padding: 40px clamp(18px, 6vw, 96px); background: var(--brand-paper); font-size: 13px;
 }
 .footer__brand { display: flex; gap: 16px; align-items: center; }
 .footer__brand img { height: 44px; width: auto; }
 .footer__legal { max-width: 520px; text-align: right; }
 
+/* retrato / celular: a câmera põe o loteamento na metade de cima; o texto vai para baixo */
+@media (max-aspect-ratio: 85/100) {
+  .panel { align-items: flex-end; justify-content: flex-start; padding: 0 20px 28px; }
+  .panel--hero { justify-content: flex-end; padding-bottom: 76px; }
+  .panel--hero::before { background: linear-gradient(0deg, rgba(20, 16, 12, .62) 0%, rgba(20, 16, 12, .3) 34%, rgba(20, 16, 12, 0) 52%); }
+  .panel--hero .copy { max-width: 100%; }
+  h1 { font-size: clamp(40px, 11.5vw, 56px); }
+  h2 { font-size: 30px; margin-bottom: 12px; }
+  .lead { margin-top: 16px; font-size: 15px; }
+  .eyebrow { margin-bottom: 12px; }
+  .glass { padding: 22px; border-radius: 18px; width: 100%; max-width: 100%; }
+  .glass p { font-size: 14px; line-height: 1.55; }
+  .legend { margin: 14px 0; }
+  .scroll-hint { bottom: 24px; }
+}
 @media (max-width: 720px) {
-  .panel--right, .panel--center { justify-content: flex-start; }
+  .topbar__logo { height: 30px; }
   .footer__legal { text-align: left; }
 }

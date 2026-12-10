@@ -1,25 +1,32 @@
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { useThree } from '@react-three/fiber'
 import { loadWorld, type TerrainMeta, type WorldData } from './world/loadWorld'
+import { prepareSite, type SiteData } from './world/site'
 import Terrain from './Terrain'
 import River from './River'
-import Trees from './Trees'
-import SiteMarker from './SiteMarker'
+import Loteamento from './Loteamento'
 import HorizonHaze from './HorizonHaze'
+import { SITE, SITE_FRAME } from './env'
 
-/** Carrega os dados assados e monta terreno, rio e mata. */
+/** Carrega os dados assados e monta terreno, rio e loteamento. */
 export default function World({ onMeta }: { onMeta?: (m: TerrainMeta) => void }) {
   const gl = useThree((s) => s.gl)
-  const [world, setWorld] = useState<WorldData | null>(null)
+  const [data, setData] = useState<{ world: WorldData; site: SiteData } | null>(null)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     let alive = true
     loadWorld(gl.capabilities.getMaxAnisotropy())
-      .then((w) => {
+      .then((world) => {
         if (!alive) return
-        setWorld(w)
-        onMeta?.(w.meta)
+        // aplaina o relevo sob o loteamento antes de o Terrain montar a malha
+        const site = prepareSite(world)
+        SITE.set(site.center[0], site.groundY(site.center[0], site.center[1]), site.center[1])
+        SITE_FRAME.outline = site.outline
+        SITE_FRAME.points = [...site.outline, ...site.lotes.flatMap((l) => l.poly), ...site.areas.flatMap((a) => a.poly)]
+        SITE_FRAME.version++
+        setData({ world, site })
+        onMeta?.(world.meta)
       })
       .catch((err) => {
         console.warn('[World] usando placeholder:', err)
@@ -38,9 +45,9 @@ export default function World({ onMeta }: { onMeta?: (m: TerrainMeta) => void })
   useEffect(() => {
     gl.shadowMap.autoUpdate = false
     refreshShadows()
-  }, [gl, world, refreshShadows])
+  }, [gl, data, refreshShadows])
 
-  if (!world) {
+  if (!data) {
     return (
       <mesh rotation-x={-Math.PI / 2}>
         <planeGeometry args={[3000, 3000, 1, 1]} />
@@ -48,14 +55,14 @@ export default function World({ onMeta }: { onMeta?: (m: TerrainMeta) => void })
       </mesh>
     )
   }
+  const { world, site } = data
   return (
     <>
       <Terrain world={world} />
-      <Trees world={world} onReady={refreshShadows} />
+      <Loteamento site={site} />
       <Suspense fallback={null}>
         <River world={world} />
       </Suspense>
-      <SiteMarker world={world} />
       <HorizonHaze baseY={world.edgeHeight} />
     </>
   )

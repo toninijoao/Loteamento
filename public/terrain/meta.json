@@ -78,16 +78,5 @@
         ]
       }
     ]
-  },
-  "trees": {
-    "file": "trees.bin",
-    "stride": 4,
-    "count": 9516,
-    "layout": [
-      "x",
-      "z",
-      "scale",
-      "variation"
-    ]
   }
 }

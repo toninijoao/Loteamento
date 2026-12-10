@@ -10,7 +10,6 @@ export type TerrainMeta = {
   satellite: { file: string; width: number; height: number; source: string }
   elevation: { file: string; grid: number; minMeters: number; maxMeters: number; source: string }
   water?: { mask: string; size: number; bodies: WaterBody[] }
-  trees?: { file: string; stride: number; count: number }
   attribution: string
 }
 
@@ -25,10 +24,9 @@ export type WorldData = {
   /** alturas relativas já escavadas sob a água e aplainadas na borda (linha 0 = norte) */
   heights: Float32Array
   satellite: THREE.Texture
-  /** cor média do satélite: o "chão distante" da borda e do anel externo */
+  /** cor da borda e do anel externo: a névoa azulada, com um traço da cor média do satélite */
   farColor: THREE.Color
   waterMask: THREE.Texture | null
-  trees: Float32Array | null
   sampleHeight: (x: number, z: number) => number
 }
 
@@ -55,11 +53,10 @@ export async function loadWorld(maxAnisotropy: number): Promise<WorldData> {
   const meta = (await res.json()) as TerrainMeta
   const loader = new THREE.TextureLoader()
 
-  const [elevBuf, satellite, waterMask, treesBuf] = await Promise.all([
+  const [elevBuf, satellite, waterMask] = await Promise.all([
     fetch(`/terrain/${meta.elevation.file}`).then((r) => r.arrayBuffer()),
     loader.loadAsync(`/terrain/${meta.satellite.file}`),
     meta.water ? loader.loadAsync(`/terrain/${meta.water.mask}`) : Promise.resolve(null),
-    meta.trees ? fetch(`/terrain/${meta.trees.file}`).then((r) => r.arrayBuffer()) : Promise.resolve(null),
   ])
   satellite.colorSpace = THREE.SRGBColorSpace
   satellite.anisotropy = maxAnisotropy
@@ -112,10 +109,9 @@ export async function loadWorld(maxAnisotropy: number): Promise<WorldData> {
     edgeHeight,
     heights,
     satellite,
-    // perspectiva aérea: o chão distante já nasce meio enevoado
-    farColor: averageColor(satellite.image as CanvasImageSource).lerp(new THREE.Color(FOG_COLOR), 0.35),
+    // perspectiva aérea: a borda da malha se dissolve no azul da névoa
+    farColor: averageColor(satellite.image as CanvasImageSource).lerp(new THREE.Color(FOG_COLOR), 0.82),
     waterMask,
-    trees: treesBuf ? new Float32Array(treesBuf) : null,
     sampleHeight,
   }
 }
