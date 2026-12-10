@@ -12,10 +12,21 @@ gsap.registerPlugin(ScrollTrigger)
  */
 export const scrollState = { progress: 0 }
 
+let lenisRef: Lenis | null = null
+
+/** rola suavemente até uma seção (pelo Lenis, para não brigar com o scroll suave) */
+export function scrollToSection(id: string) {
+  const el = document.getElementById(id)
+  if (!el) return
+  if (lenisRef) lenisRef.scrollTo(el, { duration: 1.6 })
+  else el.scrollIntoView({ behavior: 'smooth' })
+}
+
 /** Lenis dirigido pelo ticker do GSAP, para o ScrollTrigger e o scroll suave andarem juntos. */
 export function useSmoothScroll() {
   useEffect(() => {
     const lenis = new Lenis({ lerp: 0.08, smoothWheel: true })
+    lenisRef = lenis
     lenis.on('scroll', ScrollTrigger.update)
     const tick = (time: number) => lenis.raf(time * 1000)
     gsap.ticker.add(tick)
@@ -49,6 +60,7 @@ export function useSmoothScroll() {
       st.kill()
       gsap.ticker.remove(tick)
       lenis.destroy()
+      lenisRef = null
     }
   }, [])
 }

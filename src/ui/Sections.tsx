@@ -1,3 +1,6 @@
+import Escolha from './Escolha'
+import Reserva from './Reserva'
+
 /**
  * Esqueleto narrativo da página. Cada <section> corresponde a uma chave de
  * câmera em three/CameraRig.tsx (mesma ordem). O conteúdo final de cada etapa
@@ -40,31 +43,9 @@ export default function Sections({ attribution }: { attribution: string }) {
         </div>
       </section>
 
-      <section className="panel panel--left panel--bottom" id="escolha">
-        <div className="glass copy" data-reveal>
-          <p className="eyebrow">Mapa interativo</p>
-          <h2>Escolha o seu <span className="hl">lote</span></h2>
-          <ul className="legend">
-            <li><i className="dot dot--livre" /> Disponível</li>
-            <li><i className="dot dot--reservado" /> Reservado</li>
-            <li><i className="dot dot--vendido" /> Vendido</li>
-            <li><i className="dot dot--misto" /> Lote misto</li>
-          </ul>
-          <p className="muted">Em breve: passe o mouse sobre as quadras e clique em um lote.</p>
-        </div>
-      </section>
+      <Escolha />
 
-      <section className="panel panel--center" id="reserva">
-        <div className="glass copy" data-reveal>
-          <p className="eyebrow">Vagas limitadas • Sem custo para reservar</p>
-          <h2>Garanta prioridade<br /> no seu <span className="hl">lote</span></h2>
-          <form className="form" onSubmit={(e) => e.preventDefault()}>
-            <input name="nome" placeholder="Nome" autoComplete="name" required />
-            <input name="whatsapp" placeholder="Celular / WhatsApp (14)" inputMode="tel" autoComplete="tel" required />
-            <button className="btn" type="submit">Reserve agora</button>
-          </form>
-        </div>
-      </section>
+      <Reserva />
 
       <footer className="footer">
         <div className="footer__brand">

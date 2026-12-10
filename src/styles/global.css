@@ -80,7 +80,7 @@ p { line-height: 1.65; }
 .legend { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; margin: 24px 0; font-size: 14px; font-weight: 500; }
 .legend li { display: flex; align-items: center; gap: 8px; }
 .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
-.dot--livre { background: var(--lote-disponivel); }
+.dot--livre, .dot--disponivel { background: var(--lote-disponivel); }
 .dot--reservado { background: var(--lote-reservado); }
 .dot--vendido { background: var(--lote-vendido); }
 .dot--misto { background: transparent; border: 2px solid var(--lote-misto); }
@@ -107,6 +107,82 @@ p { line-height: 1.65; }
 .footer__brand img { height: 44px; width: auto; }
 .footer__legal { max-width: 520px; text-align: right; }
 
+/* ---------------------------------------------------------- escolha do lote */
+.escolha { gap: 20px; }
+.escolha .copy { max-width: 440px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 12px; }
+.chip {
+  font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+  background: rgba(255, 255, 255, .55); border: 1px solid color-mix(in oklch, var(--brand-ink) 14%, transparent);
+  color: var(--brand-ink); transition: background .2s, opacity .2s;
+}
+.chip[aria-pressed='false'] { opacity: .45; background: transparent; }
+.chip[aria-pressed='false'] .dot { filter: grayscale(1); }
+
+.seg {
+  display: flex; padding: 3px; margin-top: 8px; border-radius: 999px;
+  background: color-mix(in oklch, var(--brand-ink) 7%, transparent);
+}
+.seg__opt {
+  flex: 1; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap;
+  padding: 7px 10px; border: 0; border-radius: 999px; background: transparent; color: var(--brand-ink); opacity: .7;
+  transition: background .2s, opacity .2s;
+}
+.seg__opt[aria-checked='true'] { background: var(--brand-paper); opacity: 1; box-shadow: 0 1px 4px rgba(30, 20, 10, .12); }
+.filtros__rodape { margin-top: 14px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.filtros__rodape .dot { width: 10px; height: 10px; }
+
+.lista { display: none; }
+.lot-card { position: relative; width: 300px; padding: 26px 26px 24px; }
+.lot-card h3 { font-family: var(--display); font-weight: 400; font-size: 40px; line-height: .95; letter-spacing: .01em; }
+.lot-card .eyebrow { margin-bottom: 8px; }
+.lot-card__close {
+  position: absolute; top: 14px; right: 14px; width: 32px; height: 32px; border-radius: 50%;
+  border: 0; background: rgba(255, 255, 255, .6); font-size: 20px; line-height: 1; cursor: pointer; color: var(--brand-ink);
+}
+.lot-card__dados { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 18px 0 20px; font-size: 14px; }
+.lot-card__dados dt { opacity: .6; }
+.lot-card__dados dd { margin: 0; font-weight: 500; }
+.lot-card__cta { width: 100%; }
+
+.status { display: inline-block; margin-top: 10px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: .04em; }
+.status--disponivel { background: var(--lote-disponivel); color: #fff; }
+.status--reservado { background: var(--lote-reservado); color: var(--brand-ink); }
+.status--vendido { background: var(--lote-vendido); color: var(--brand-paper); }
+
+/* etiqueta 3D ancorada no lote (drei <Html>) */
+.badge {
+  transform: translateY(-34px); white-space: nowrap; pointer-events: none;
+  display: flex; flex-direction: column; gap: 1px; padding: 8px 12px; border-radius: 12px;
+  background: color-mix(in oklch, var(--brand-paper) 86%, transparent); backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, .7); box-shadow: 0 8px 24px rgba(30, 20, 10, .22);
+  font-family: var(--sans); font-size: 12px; color: var(--brand-ink);
+}
+.badge strong { font-size: 13px; font-weight: 600; }
+.badge span { opacity: .7; }
+.badge::after {
+  content: ''; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; transform: translateX(-50%) rotate(45deg);
+  background: inherit; border-right: 1px solid rgba(255, 255, 255, .7); border-bottom: 1px solid rgba(255, 255, 255, .7);
+}
+.badge--sel { background: var(--brand-ink); color: var(--brand-paper); border-color: var(--brand-ink); }
+
+/* ---------------------------------------------------------- reserva */
+.form__lote {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 12px 16px; border-radius: 12px; font-size: 14px; font-weight: 500;
+  background: color-mix(in oklch, var(--brand-green) 16%, white);
+}
+.form__lote span { display: inline-flex; align-items: center; gap: 8px; }
+.form__lote--vazio { background: rgba(255, 255, 255, .5); font-weight: 400; }
+.link { font: inherit; font-size: 13px; border: 0; background: none; padding: 0; color: var(--brand-green-dark); text-decoration: underline; cursor: pointer; }
+.form input[aria-invalid='true'] { border-color: var(--brand-sun-deep); }
+.form__erro { font-size: 13px; color: oklch(50% .17 40); margin-top: -4px; }
+.form-ok { margin-top: 24px; display: grid; gap: 16px; justify-items: start; }
+.btn--soft { background: rgba(255, 255, 255, .7); color: var(--brand-ink); }
+.btn--soft:hover { background: #fff; }
+
 /* retrato / celular: a câmera põe o loteamento na metade de cima; o texto vai para baixo */
 @media (max-aspect-ratio: 85/100) {
   .panel { align-items: flex-end; justify-content: flex-start; padding: 0 20px 28px; }
@@ -121,6 +197,19 @@ p { line-height: 1.65; }
   .glass p { font-size: 14px; line-height: 1.55; }
   .legend { margin: 14px 0; }
   .scroll-hint { bottom: 24px; }
+  .chips { margin: 10px 0 6px; flex-wrap: nowrap; gap: 6px; }
+  .chip { font-size: 12px; padding: 6px 10px; gap: 6px; }
+  .seg { margin-top: 6px; }
+  .escolha h2 { margin-bottom: 4px; }
+  .filtros__rodape { display: none; }
+  .lista { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 10px; }
+  .lista label { display: grid; gap: 4px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  .lista select { font: inherit; font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; padding: 10px; border-radius: 10px; border: 1px solid color-mix(in oklch, var(--brand-ink) 15%, transparent); background: rgba(255, 255, 255, .75); color: var(--brand-ink); min-width: 0; }
+  .seg__opt { font-size: 12px; padding: 7px 6px; }
+  /* no celular o card do lote ocupa o lugar dos filtros */
+  .escolha--sel .copy { display: none; }
+  .lot-card { width: 100%; }
+  .lot-card h3 { font-size: 34px; }
 }
 @media (max-width: 720px) {
   .topbar__logo { height: 30px; }

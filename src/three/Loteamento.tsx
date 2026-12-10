@@ -1,5 +1,9 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import { Html } from '@react-three/drei'
+import type { ThreeEvent } from '@react-three/fiber'
+import { LOTES, STATUS_LABEL } from '../data/loteamento'
+import { getState, matches, select, setHovered, statusOf, subscribe, useStore, type State } from '../state/store'
 import { pointInPoly, type Poly, type SiteData } from './world/site'
 import { BRAND_HEX } from '../theme/palette'
 
@@ -70,6 +74,10 @@ class Builder {
   pos: number[] = []
   col: number[] = []
   tex: number[] = []
+  /** vértices emitidos até agora (para marcar a que lote cada um pertence) */
+  get count() {
+    return this.tex.length
+  }
   private c = new THREE.Color()
   constructor(private groundY: (x: number, z: number) => number, private alpha = false) {}
 
@@ -213,6 +221,151 @@ function Trees({ site }: { site: SiteData }) {
   return <primitive object={mesh} />
 }
 
+// ---------------------------------------------------------------- lotes interativos
+
+/** papel de cada vértice na malha dos lotes */
+const ROLE = { fill: 0, misto: 1 } as const
+const DIM = new THREE.Color('#5d5243')
+const LIGHT = new THREE.Color('#ffffff')
+
+/** cor de cada lote conforme status, filtro, hover e seleção */
+function lotColor(i: number, role: number, s: State, out: THREE.Color) {
+  const lote = LOTES[i]
+  out.set(role === ROLE.misto ? LOT_COLORS.misto : LOT_COLORS[statusOf(lote, s)])
+  // fora do filtro: quase terra, ainda dá para ler o desenho das quadras
+  if (!matches(lote, s)) return out.lerp(DIM, 0.9)
+  if (s.selected === lote.id) return role === ROLE.fill ? out.lerp(LIGHT, 0.5) : out.set(BRAND_HEX.paper)
+  if (s.hovered === lote.id) return out.lerp(LIGHT, 0.3)
+  return out
+}
+
+function centroid(p: Poly): [number, number] {
+  let x = 0, z = 0
+  for (const [px, pz] of p) (x += px), (z += pz)
+  return [x / p.length, z / p.length]
+}
+
+/**
+ * Os 232 lotes numa malha só. `lotOf[v]` diz a que lote o vértice v pertence: o
+ * raycast do R3F devolve a face, e a face dá o lote. As cores são repintadas a
+ * partir do store (sem reconstruir a geometria) a cada mudança de estado.
+ */
+function Lotes({ site }: { site: SiteData }) {
+  const { geo, mat, lotOf, role } = useMemo(() => {
+    const b = new Builder(site.groundY)
+    const lotOf: number[] = [], role: number[] = []
+    const mark = (from: number, i: number, r: number) => {
+      for (let v = from; v < b.count; v++) lotOf.push(i), role.push(r)
+    }
+    site.lotes.forEach((l, i) => {
+      const lot = offsetPoly(l.poly, -LOT_GAP)
+      let from = b.count
+      b.fill(lot, LOT_COLORS.disponivel, LAYER.lote, TEX.lote)
+      mark(from, i, ROLE.fill)
+      if (l.tipo === 'misto') {
+        from = b.count
+        b.ring(lot, offsetPoly(l.poly, -LOT_GAP - MISTO_BORDER), LOT_COLORS.misto, LAYER.borda)
+        mark(from, i, ROLE.misto)
+      }
+    })
+    return { geo: b.geometry(), mat: makeGroundMaterial(), lotOf: Int32Array.from(lotOf), role: Uint8Array.from(role) }
+  }, [site])
+
+  useEffect(() => {
+    const attr = geo.getAttribute('color') as THREE.BufferAttribute
+    const arr = attr.array as Float32Array
+    const c = new THREE.Color()
+    const paint = () => {
+      const s = getState()
+      // uma cor por (lote, papel): calcula uma vez e copia para os vértices
+      const cache = new Map<number, THREE.Color>()
+      for (let v = 0; v < lotOf.length; v++) {
+        const k = lotOf[v] * 2 + role[v]
+        let col = cache.get(k)
+        if (!col) cache.set(k, (col = lotColor(lotOf[v], role[v], s, c).clone()))
+        arr[v * 3] = col.r
+        arr[v * 3 + 1] = col.g
+        arr[v * 3 + 2] = col.b
+      }
+      attr.needsUpdate = true
+    }
+    paint()
+    const unsub = subscribe(paint)
+    return () => {
+      unsub()
+    }
+  }, [geo, lotOf, role])
+
+  useEffect(() => () => { geo.dispose(); mat.dispose() }, [geo, mat])
+
+  const centers = useMemo(() => site.lotes.map((l) => centroid(l.poly)), [site])
+  const lotAt = (e: ThreeEvent<PointerEvent | MouseEvent>) => (e.faceIndex == null ? null : LOTES[lotOf[e.faceIndex * 3]])
+
+  const active = useStore((s) => s.mapActive)
+  const onMove = (e: ThreeEvent<PointerEvent>) => {
+    if (!active) return
+    e.stopPropagation()
+    const lote = lotAt(e)
+    // lotes fora do filtro não respondem
+    const id = lote && matches(lote) ? lote.id : null
+    setHovered(id)
+    document.body.style.cursor = id ? 'pointer' : ''
+  }
+  const onOut = () => {
+    setHovered(null)
+    document.body.style.cursor = ''
+  }
+  const onClick = (e: ThreeEvent<MouseEvent>) => {
+    if (!active) return
+    e.stopPropagation()
+    const lote = lotAt(e)
+    if (lote && matches(lote)) select(lote.id)
+  }
+  useEffect(() => {
+    if (!active) onOut()
+  }, [active])
+
+  return (
+    <>
+      <mesh geometry={geo} material={mat} receiveShadow onPointerMove={onMove} onPointerOut={onOut} onClick={onClick} />
+      <LotBadges site={site} centers={centers} />
+    </>
+  )
+}
+
+/** etiquetas flutuantes ancoradas no lote: a do hover e a do lote escolhido */
+function LotBadges({ site, centers }: { site: SiteData; centers: [number, number][] }) {
+  const hovered = useStore((s) => s.hovered)
+  const selected = useStore((s) => s.selected)
+  const overrides = useStore((s) => s.overrides)
+  const active = useStore((s) => s.mapActive)
+  if (!active) return null
+  const ids = [...new Set([selected, hovered].filter((x): x is string => !!x))]
+  return (
+    <>
+      {ids.map((id) => {
+        const i = LOTES.findIndex((l) => l.id === id)
+        if (i < 0) return null
+        const lote = LOTES[i]
+        const [x, z] = centers[i]
+        const st = overrides[id] ?? lote.status
+        return (
+          <Html key={id} position={[x, site.groundY(x, z) + 1.5, z]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
+            <div className={`badge badge--${st}${id === selected ? ' badge--sel' : ''}`}>
+              <strong>
+                Quadra {lote.quadra} · Lote {String(lote.numero).padStart(2, '0')}
+              </strong>
+              <span>
+                {lote.area_m2} m² · {STATUS_LABEL[st]}
+              </span>
+            </div>
+          </Html>
+        )
+      })}
+    </>
+  )
+}
+
 export default function Loteamento({ site }: { site: SiteData }) {
   const { solid, feather, matSolid, matFeather } = useMemo(() => {
     const b = new Builder(site.groundY)
@@ -227,11 +380,6 @@ export default function Loteamento({ site }: { site: SiteData }) {
     for (const q of site.quadras) {
       b.fill(offsetPoly(q.poly, CALCADA), C.calcada, LAYER.calcada)
       b.fill(q.poly, C.divisa, LAYER.quadra, TEX.solo)
-    }
-    for (const l of site.lotes) {
-      const lot = offsetPoly(l.poly, -LOT_GAP)
-      b.fill(lot, LOT_COLORS[l.status], LAYER.lote, TEX.lote)
-      if (l.tipo === 'misto') b.ring(lot, offsetPoly(l.poly, -LOT_GAP - MISTO_BORDER), LOT_COLORS.misto, LAYER.borda)
     }
 
     // faixa de transição: terra opaca junto ao contorno, transparente FEATHER m para fora
@@ -252,6 +400,7 @@ export default function Loteamento({ site }: { site: SiteData }) {
     <group>
       <mesh geometry={feather} material={matFeather} receiveShadow renderOrder={1} />
       <mesh geometry={solid} material={matSolid} receiveShadow />
+      <Lotes site={site} />
       <Trees site={site} />
     </group>
   )

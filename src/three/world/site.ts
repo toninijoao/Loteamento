@@ -1,25 +1,7 @@
-import geojsonRaw from '../../data/loteamento.geojson?raw'
+import { GEOJSON, type Area, type Lote, type Ring } from '../../data/loteamento'
 import type { TerrainMeta, WorldData } from './loadWorld'
 
-/** Propriedades de um lote (modelo de dados do briefing). */
-export type Lote = {
-  id: string
-  quadra: string
-  numero: number
-  area_m2: number
-  tipo: 'residencial' | 'misto'
-  status: 'disponivel' | 'reservado' | 'vendido'
-  frente_rua: string
-  modelo_casa: 'terrea' | 'sobrado' | 'comercial'
-}
-export type Area = { id: string; nome: string; tipo: 'verde' | 'institucional' | 'existente' }
-
-type Ring = [number, number][]
-type Feature =
-  | { properties: { kind: 'contorno' }; geometry: { coordinates: [Ring] } }
-  | { properties: { kind: 'quadra'; quadra: string }; geometry: { coordinates: [Ring] } }
-  | { properties: { kind: 'lote' } & Lote; geometry: { coordinates: [Ring] } }
-  | { properties: { kind: 'area' } & Area; geometry: { coordinates: [Ring] } }
+export type { Area, Lote }
 
 /** polígono em metros locais [x, z], sem o ponto de fechamento */
 export type Poly = [number, number][]
@@ -33,8 +15,6 @@ export type SiteData = {
   groundY: (x: number, z: number) => number
   center: [number, number]
 }
-
-const geojson = JSON.parse(geojsonRaw) as { features: Feature[] }
 
 /** WGS84 -> metros locais, na mesma projeção (Web Mercator) do recorte de satélite. */
 export function makeProjection(meta: TerrainMeta) {
@@ -86,7 +66,7 @@ export function prepareSite(world: WorldData): SiteData {
   const quadras: SiteData['quadras'] = []
   const lotes: SiteData['lotes'] = []
   const areas: SiteData['areas'] = []
-  for (const f of geojson.features) {
+  for (const f of GEOJSON.features) {
     const poly = toPoly(f.geometry.coordinates[0])
     const p = f.properties
     if (p.kind === 'contorno') outline = poly
