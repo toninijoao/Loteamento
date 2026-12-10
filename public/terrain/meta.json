@@ -17,14 +17,77 @@
     "source": "Mapbox Static Images"
   },
   "elevation": {
-    "file": "elevation.bin",
+    "file": "elevation-carved.bin",
     "format": "float32le",
     "grid": 513,
     "rowOrder": "north-to-south",
     "source": "AWS Terrarium",
     "minMeters": 477.9755829870701,
-    "maxMeters": 607.3084689080715
+    "maxMeters": 607.3084689080715,
+    "rawFile": "elevation.bin"
   },
   "attribution": "© Mapbox © OpenStreetMap · Relevo: SRTM/NASA via AWS Terrain Tiles",
-  "generatedAt": "2026-12-10T06:36:30.138Z"
+  "generatedAt": "2026-12-10T06:36:30.138Z",
+  "water": {
+    "mask": "water-mask.png",
+    "size": 1024,
+    "method": "satélite (cor + textura) + relevo",
+    "bodies": [
+      {
+        "id": 1,
+        "levelMeters": 507.81,
+        "areaM2": 254488,
+        "bbox": [
+          428,
+          -832,
+          1494,
+          1494
+        ]
+      },
+      {
+        "id": 2,
+        "levelMeters": 484.69,
+        "areaM2": 114095,
+        "bbox": [
+          -1500,
+          363,
+          -486,
+          1494
+        ]
+      },
+      {
+        "id": 3,
+        "levelMeters": 508.42,
+        "areaM2": 74836,
+        "bbox": [
+          516,
+          -1500,
+          791,
+          -832
+        ]
+      },
+      {
+        "id": 4,
+        "levelMeters": 520.05,
+        "areaM2": 28625,
+        "bbox": [
+          76,
+          -1500,
+          416,
+          -1348
+        ]
+      }
+    ]
+  },
+  "trees": {
+    "file": "trees.bin",
+    "stride": 4,
+    "count": 9516,
+    "layout": [
+      "x",
+      "z",
+      "scale",
+      "variation"
+    ]
+  }
 }

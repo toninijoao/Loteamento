@@ -1,85 +1,58 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { useThree } from '@react-three/fiber'
-
-/** Formato de public/terrain/meta.json (gerado por scripts/fetch-mapbox.mjs). */
-export type TerrainMeta = {
-  center: { lat: number; lng: number }
-  sizeMeters: number
-  bbox: { west: number; south: number; east: number; north: number }
-  satellite: { file: string; width: number; height: number; source: string }
-  elevation: { file: string; grid: number; minMeters: number; maxMeters: number; source: string }
-  attribution: string
-}
-
-type Loaded = { meta: TerrainMeta; heights: Float32Array; texture: THREE.Texture }
+import type { WorldData } from './world/loadWorld'
+import { FADE } from './env'
 
 /**
- * Cena "assada": malha de relevo (1 unidade = 1 m) com a textura de satélite.
- * Origem = centro do loteamento; norte = -Z, leste = +X (rio).
- * Alturas relativas à altitude do centro, para o loteamento ficar em y≈0.
+ * Malha de relevo com o satélite. No anel FADE a textura funde para a cor média
+ * ("chão distante") e o relevo já vem aplainado do loader; além dele, um anel
+ * plano da mesma cor vai até o horizonte e some na névoa — a borda quadrada
+ * do recorte deixa de existir.
  */
-export default function Terrain({ onMeta }: { onMeta?: (m: TerrainMeta) => void }) {
-  const [data, setData] = useState<Loaded | null>(null)
-  const [missing, setMissing] = useState(false)
-  const gl = useThree((s) => s.gl)
-
-  useEffect(() => {
-    let alive = true
-    ;(async () => {
-      try {
-        const metaRes = await fetch('/terrain/meta.json')
-        if (!metaRes.ok) throw new Error('meta.json ausente')
-        const meta = (await metaRes.json()) as TerrainMeta
-        const [bin, texture] = await Promise.all([
-          fetch(`/terrain/${meta.elevation.file}`).then((r) => r.arrayBuffer()),
-          new THREE.TextureLoader().loadAsync(`/terrain/${meta.satellite.file}`),
-        ])
-        texture.colorSpace = THREE.SRGBColorSpace
-        texture.anisotropy = gl.capabilities.getMaxAnisotropy()
-        if (!alive) return
-        setData({ meta, heights: new Float32Array(bin), texture })
-        onMeta?.(meta)
-      } catch (err) {
-        console.warn('[Terrain] usando placeholder — rode `npm run fetch:terrain`.', err)
-        if (alive) setMissing(true)
-      }
-    })()
-    return () => {
-      alive = false
-    }
-  }, [gl, onMeta])
-
+export default function Terrain({ world }: { world: WorldData }) {
   const geometry = useMemo(() => {
-    if (!data) return null
-    const { grid, minMeters } = data.meta.elevation
-    const size = data.meta.sizeMeters
+    const { size, grid, heights } = world
     const g = new THREE.PlaneGeometry(size, size, grid - 1, grid - 1)
     g.rotateX(-Math.PI / 2) // linha 0 do plano vai para -Z (norte), igual ao elevation.bin
-    const mid = Math.floor(grid / 2)
-    const base = data.heights[mid * grid + mid] ?? minMeters
     const pos = g.attributes.position as THREE.BufferAttribute
-    for (let i = 0; i < pos.count; i++) pos.setY(i, data.heights[i] - base)
+    for (let i = 0; i < pos.count; i++) pos.setY(i, heights[i])
     pos.needsUpdate = true
     g.computeVertexNormals()
+    g.computeBoundingSphere()
     return g
-  }, [data])
+  }, [world])
 
-  useEffect(() => () => geometry?.dispose(), [geometry])
+  const material = useMemo(() => {
+    const m = new THREE.MeshStandardMaterial({ map: world.satellite, roughness: 0.96, metalness: 0 })
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.uFarColor = { value: world.farColor }
+      shader.uniforms.uFade = { value: new THREE.Vector2(FADE.start, FADE.end) }
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vFadePos;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvFadePos = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uFarColor;\nuniform vec2 uFade;\nvarying vec3 vFadePos;')
+        .replace(
+          '#include <map_fragment>',
+          '#include <map_fragment>\n' +
+            'diffuseColor.rgb = mix(diffuseColor.rgb, uFarColor, smoothstep(uFade.x, uFade.y, length(vFadePos.xz)));',
+        )
+    }
+    return m
+  }, [world])
 
-  if (geometry && data) {
-    return (
-      <mesh geometry={geometry} receiveShadow>
-        <meshStandardMaterial map={data.texture} roughness={0.95} metalness={0} />
-      </mesh>
-    )
-  }
+  const skirtColor = useMemo(() => world.farColor.clone(), [world])
 
-  // placeholder enquanto carrega / se os arquivos não existirem
+  useEffect(() => () => { geometry.dispose(); material.dispose() }, [geometry, material])
+
   return (
-    <mesh rotation-x={-Math.PI / 2} receiveShadow>
-      <planeGeometry args={[3000, 3000, 1, 1]} />
-      <meshStandardMaterial color={missing ? '#5d7a4a' : '#6c8a58'} roughness={1} />
-    </mesh>
+    <group>
+      <mesh geometry={geometry} material={material} receiveShadow />
+      {/* anel externo até o horizonte; um pouco abaixo para não brigar com a borda aplainada */}
+      <mesh rotation-x={-Math.PI / 2} position-y={world.edgeHeight - 1.5} receiveShadow>
+        <ringGeometry args={[FADE.end - 10, 24000, 160, 1]} />
+        <meshStandardMaterial color={skirtColor} roughness={1} />
+      </mesh>
+    </group>
   )
 }
