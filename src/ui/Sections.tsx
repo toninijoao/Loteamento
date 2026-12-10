@@ -1,10 +1,11 @@
 import Escolha from './Escolha'
 import Reserva from './Reserva'
+import Indice from './Indice'
 
 /**
- * Esqueleto narrativo da página. Cada <section> corresponde a uma chave de
- * câmera em three/CameraRig.tsx (mesma ordem). O conteúdo final de cada etapa
- * entra nas próximas fases.
+ * Narrativa da página: hero → descida (as quadras acendem) → rio → três tipos de
+ * sonho → escolha do lote → reserva. Cada <section> corresponde a um plano de
+ * câmera em three/CameraRig.tsx (mesma ordem, pelo id).
  */
 export default function Sections({ attribution }: { attribution: string }) {
   return (
@@ -13,6 +14,8 @@ export default function Sections({ attribution }: { attribution: string }) {
         <img src="/ref/logo-beira-rio-horizontal.png" alt="Loteamento Alto Beira Rio" className="topbar__logo" />
         <a href="#reserva" className="btn btn--ghost">Reserve agora</a>
       </header>
+
+      <Indice />
 
       <section className="panel panel--hero" id="inicio">
         <div className="copy" data-reveal>
@@ -32,6 +35,12 @@ export default function Sections({ attribution }: { attribution: string }) {
           <p className="eyebrow">232 lotes · terreno plano</p>
           <h2>Um bairro pensado do <span className="hl">zero</span></h2>
           <p>Dois tamanhos, infinitas possibilidades: lotes de 160 m² e 250 m², residenciais e mistos, com áreas verdes e institucionais.</p>
+          <ul className="legend legend--tipos">
+            <li><i className="dot dot--residencial" /> Residencial</li>
+            <li><i className="dot dot--misto-tipo" /> Misto (res./com.)</li>
+            <li><i className="dot dot--verde" /> Área verde</li>
+            <li><i className="dot dot--institucional" /> Institucional</li>
+          </ul>
         </div>
       </section>
 
@@ -40,6 +49,33 @@ export default function Sections({ attribution }: { attribution: string }) {
           <p className="eyebrow">Localização &amp; Lazer</p>
           <h2>O rio a poucos <span className="hl">passos</span></h2>
           <p>O Rio Paranapanema a leste e a marina a poucos metros: lazer de fim de tarde na porta de casa.</p>
+        </div>
+      </section>
+
+      <section className="panel panel--bottom" id="sonhos">
+        <div className="copy sonhos" data-reveal>
+          <div className="sonhos__titulo">
+            <p className="eyebrow">Morar · Investir · Viver bem</p>
+            <h2>
+              Feito para três
+              <br /> tipos de <span className="hl">sonho</span>
+            </h2>
+          </div>
+          <article className="glass sonho">
+            <span className="sonho__n">01</span>
+            <h3>Morar</h3>
+            <p>Saia do aluguel com um lote para construir do seu jeito.</p>
+          </article>
+          <article className="glass sonho">
+            <span className="sonho__n">02</span>
+            <h3>Investir</h3>
+            <p>Valorização real, num bairro novo aprovado e registrado.</p>
+          </article>
+          <article className="glass sonho">
+            <span className="sonho__n">03</span>
+            <h3>Viver bem</h3>
+            <p>Perto de tudo, com áreas verdes e o rio ao lado.</p>
+          </article>
         </div>
       </section>
 

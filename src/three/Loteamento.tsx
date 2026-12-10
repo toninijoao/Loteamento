@@ -1,7 +1,9 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { Html } from '@react-three/drei'
-import type { ThreeEvent } from '@react-three/fiber'
+import { useFrame, type ThreeEvent } from '@react-three/fiber'
+import { scrollState } from '../lib/scroll'
+import { CAPITULOS } from '../ui/Indice'
 import { LOTES, STATUS_LABEL } from '../data/loteamento'
 import { getState, matches, select, setHovered, statusOf, subscribe, useStore, type State } from '../state/store'
 import { pointInPoly, type Poly, type SiteData } from './world/site'
@@ -24,12 +26,16 @@ export const LOT_COLORS = {
   misto: BRAND_HEX.sunDeep,
 } as const
 
+/** cores por tipo, como no mapa oficial de infraestrutura (seção "bairro") */
+const TYPE_COLORS = { residencial: '#1f9e8a', misto: '#f0a04b' } as const
+const ESCOLHA = CAPITULOS.findIndex((c) => c.id === 'escolha')
+
 const C = {
   asfalto: '#3f4043',
   calcada: '#cfc9bd',
   divisa: '#6d5f4b',
   verde: BRAND_HEX.greenDark,
-  institucional: '#8f7a58',
+  institucional: '#b89a52',
   borda: '#7a6850',
 }
 
@@ -138,17 +144,37 @@ const NOISE_GLSL = /* glsl */ `
   float lb_fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * lb_noise(p); p *= 2.03; a *= 0.5; } return s; }
 `
 
-function makeGroundMaterial(transparent = false) {
+/** uniforms da narrativa dos lotes (ver Lotes) */
+type LotUniforms = { uReveal: { value: number }; uStatus: { value: number }; uBare: { value: THREE.Color } }
+
+function makeGroundMaterial(transparent = false, lots?: LotUniforms) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, transparent, depthWrite: !transparent })
+  // lotes: a cor do vértice é a do status; o shader mistura com a cor por tipo e
+  // com a terra nua, conforme a narrativa (uReveal / uStatus)
+  const LOT_V = lots ? 'attribute vec3 aTypeColor;\nattribute float aLotX;\nvarying vec3 vTypeColor;\nvarying float vLotX;\n' : ''
+  const LOT_VM = lots ? 'vTypeColor = aTypeColor;\nvLotX = aLotX;\n' : ''
+  const LOT_F = lots ? 'uniform float uReveal;\nuniform float uStatus;\nuniform vec3 uBare;\nvarying vec3 vTypeColor;\nvarying float vLotX;\n' : ''
+  const LOT_FM = lots
+    ? /* glsl */ `
+        vec3 typed = mix(vTypeColor, diffuseColor.rgb, uStatus);
+        // varredura de oeste para leste: cada lote acende quando a frente passa por ele
+        float lit = smoothstep(vLotX - 0.05, vLotX + 0.03, uReveal * 1.12 - 0.04);
+        diffuseColor.rgb = mix(uBare, typed, lit);
+      `
+    : ''
+  // o three reaproveita o programa entre materiais com o mesmo onBeforeCompile (pelo texto da função): uma chave por variante
+  m.customProgramCacheKey = () => (lots ? 'lb-lots' : transparent ? 'lb-ground-t' : 'lb-ground')
   m.onBeforeCompile = (shader) => {
+    if (lots) Object.assign(shader.uniforms, lots)
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aTex;\nvarying float vTex;\nvarying vec2 vWXZ;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvTex = aTex;\nvWXZ = (modelMatrix * vec4(transformed, 1.0)).xz;')
+      .replace('#include <common>', '#include <common>\nattribute float aTex;\nvarying float vTex;\nvarying vec2 vWXZ;\n' + LOT_V)
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvTex = aTex;\nvWXZ = (modelMatrix * vec4(transformed, 1.0)).xz;\n' + LOT_VM)
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vTex;\nvarying vec2 vWXZ;\n' + NOISE_GLSL)
+      .replace('#include <common>', '#include <common>\nvarying float vTex;\nvarying vec2 vWXZ;\n' + LOT_F + NOISE_GLSL)
       .replace(
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
+        ${LOT_FM}
         float grain = lb_noise(vWXZ * 1.7);
         float blot = lb_fbm(vWXZ * 0.07);
         if (vTex > 0.5 && vTex < 1.5) {
@@ -251,7 +277,7 @@ function centroid(p: Poly): [number, number] {
  * partir do store (sem reconstruir a geometria) a cada mudança de estado.
  */
 function Lotes({ site }: { site: SiteData }) {
-  const { geo, mat, lotOf, role } = useMemo(() => {
+  const { geo, mat, uniforms, lotOf, role } = useMemo(() => {
     const b = new Builder(site.groundY)
     const lotOf: number[] = [], role: number[] = []
     const mark = (from: number, i: number, r: number) => {
@@ -268,8 +294,30 @@ function Lotes({ site }: { site: SiteData }) {
         mark(from, i, ROLE.misto)
       }
     })
-    return { geo: b.geometry(), mat: makeGroundMaterial(), lotOf: Int32Array.from(lotOf), role: Uint8Array.from(role) }
+    const geo = b.geometry()
+    // cor por tipo (mapa oficial) e posição leste–oeste de cada lote, por vértice
+    const xs = site.lotes.map((l) => l.poly.reduce((s, p) => s + p[0], 0) / l.poly.length)
+    const x0 = Math.min(...xs), x1 = Math.max(...xs)
+    const typeCol = new Float32Array(lotOf.length * 3), lotX = new Float32Array(lotOf.length)
+    const c = new THREE.Color()
+    lotOf.forEach((li, v) => {
+      const l = site.lotes[li]
+      c.set(role[v] === ROLE.misto ? LOT_COLORS.misto : TYPE_COLORS[l.tipo]).toArray(typeCol, v * 3)
+      lotX[v] = (xs[li] - x0) / (x1 - x0)
+    })
+    geo.setAttribute('aTypeColor', new THREE.BufferAttribute(typeCol, 3))
+    geo.setAttribute('aLotX', new THREE.BufferAttribute(lotX, 1))
+    const uniforms: LotUniforms = { uReveal: { value: 0 }, uStatus: { value: 0 }, uBare: { value: new THREE.Color(C.divisa) } }
+    return { geo, mat: makeGroundMaterial(false, uniforms), uniforms, lotOf: Int32Array.from(lotOf), role: Uint8Array.from(role) }
   }, [site])
+
+  // narrativa: terra nua no hero; na descida os lotes acendem na cor do tipo;
+  // a caminho da escolha passam para a cor do status
+  useFrame(() => {
+    const f = scrollState.f
+    uniforms.uReveal.value = Math.min(Math.max((f - 0.1) / 0.8, 0), 1)
+    uniforms.uStatus.value = Math.min(Math.max(f - (ESCOLHA - 1) - 0.15, 0) / 0.7, 1)
+  })
 
   useEffect(() => {
     const attr = geo.getAttribute('color') as THREE.BufferAttribute

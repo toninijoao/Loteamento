@@ -9,8 +9,11 @@ gsap.registerPlugin(ScrollTrigger)
  * Estado de scroll compartilhado com a cena 3D (mutável, lido no useFrame —
  * evita re-render do React a cada frame).
  * `progress` vai de 0 a 1 ao longo de toda a página.
+ * `f` é o capítulo atual, contínuo: 0 = início alinhado, 1 = bairro, 1,5 = no meio
+ * do caminho entre bairro e rio… (calculado pelo CameraRig a partir da posição real
+ * de cada seção, e lido pela cena para os efeitos de narrativa).
  */
-export const scrollState = { progress: 0 }
+export const scrollState = { progress: 0, f: 0 }
 
 let lenisRef: Lenis | null = null
 
@@ -50,7 +53,9 @@ export function useSmoothScroll() {
           opacity: 0,
           duration: 1.1,
           ease: 'power3.out',
-          scrollTrigger: { trigger: el, start: 'top 80%', toggleActions: 'play none none reverse' },
+          // pela seção, e não pelo card: um card baixo, encostado no rodapé da seção,
+          // só cruzaria a linha depois de a seção já estar alinhada na tela
+          scrollTrigger: { trigger: el.closest('section') ?? el, start: 'top 55%', toggleActions: 'play none none reverse' },
         }),
       )
     })

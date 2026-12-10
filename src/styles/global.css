@@ -15,6 +15,11 @@
   --lote-vendido: var(--brand-ink);
   --lote-misto: var(--brand-sun-deep);
 
+  /* tipos (mapa oficial de infraestrutura) */
+  --tipo-residencial: #1f9e8a;
+  --tipo-misto: #f0a04b;
+  --tipo-institucional: #b89a52;
+
   --vidro: color-mix(in oklch, var(--brand-paper) 70%, transparent);
   --vidro-borda: rgba(255, 255, 255, 0.55);
   --display: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
@@ -84,6 +89,49 @@ p { line-height: 1.65; }
 .dot--reservado { background: var(--lote-reservado); }
 .dot--vendido { background: var(--lote-vendido); }
 .dot--misto { background: transparent; border: 2px solid var(--lote-misto); }
+/* cores por tipo (seção "bairro", como no mapa oficial) */
+.dot--residencial { background: var(--tipo-residencial); }
+.dot--misto-tipo { background: var(--tipo-misto); }
+.dot--verde { background: var(--brand-green-dark); }
+.dot--institucional { background: var(--tipo-institucional); }
+.legend--tipos { margin: 20px 0 0; }
+
+/* ---------------------------------------------------------- três tipos de sonho */
+#sonhos { justify-content: center; position: relative; }
+/* véu embaixo: o título branco fica legível sobre qualquer trecho do satélite */
+#sonhos::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(0deg, rgba(20, 16, 12, .5) 0%, rgba(20, 16, 12, .18) 30%, rgba(20, 16, 12, 0) 48%);
+}
+.sonhos { max-width: 1180px; width: 100%; display: grid; grid-template-columns: 1.15fr 1fr 1fr 1fr; gap: 16px; align-items: end; }
+.sonhos__titulo { color: var(--brand-paper); text-shadow: 0 1px 18px rgba(0, 0, 0, .35); padding-bottom: 8px; }
+.sonhos__titulo h2 { margin-bottom: 0; }
+.sonho { padding: 24px 24px 22px; display: grid; gap: 6px; }
+.sonho h3 { font-family: var(--display); font-weight: 400; font-size: 32px; line-height: 1; letter-spacing: .01em; }
+.sonho p { font-size: 15px; line-height: 1.5; }
+.sonho__n { font-size: 12px; font-weight: 600; letter-spacing: .16em; color: var(--brand-green-dark); }
+
+/* ---------------------------------------------------------- índice das seções */
+.indice {
+  position: fixed; right: clamp(14px, 2vw, 28px); top: 50%; transform: translateY(-50%); z-index: 5;
+  list-style: none; padding: 0; display: grid; gap: 14px; pointer-events: auto;
+}
+.indice a { display: flex; align-items: center; justify-content: flex-end; gap: 10px; text-decoration: none; color: var(--brand-paper); }
+.indice span {
+  font-size: 12px; font-weight: 600; letter-spacing: .06em; opacity: 0; transform: translateX(6px);
+  transition: opacity .25s, transform .25s; text-shadow: 0 1px 8px rgba(0, 0, 0, .5); white-space: nowrap;
+}
+.indice i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .55); box-shadow: 0 0 0 1px rgba(0, 0, 0, .15); transition: transform .25s, background .25s; }
+.indice a:hover span, .indice a[aria-current='true'] span { opacity: 1; transform: none; }
+.indice a[aria-current='true'] i { background: var(--brand-sun); transform: scale(1.5); }
+
+/* etiqueta 3D de lugar (rio) */
+.place {
+  pointer-events: none; white-space: nowrap; font-family: var(--sans); font-size: 12px; font-weight: 600; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--brand-paper); padding: 7px 12px; border-radius: 999px;
+  background: rgba(20, 40, 60, .45); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, .45);
+  transition: opacity .6s;
+}
 
 .form { display: grid; gap: 12px; margin-top: 26px; }
 .form input {
@@ -213,6 +261,13 @@ p { line-height: 1.65; }
   .glass p { font-size: 14px; line-height: 1.55; }
   .legend { margin: 14px 0; }
   .scroll-hint { bottom: 24px; }
+  .indice { display: none; }
+  .sonhos { grid-template-columns: 1fr 1fr 1fr; gap: 8px; align-items: stretch; }
+  .sonhos__titulo { grid-column: 1 / -1; }
+  .sonho { padding: 14px 12px; }
+  .sonho h3 { font-size: 22px; }
+  .sonho p { font-size: 12px !important; line-height: 1.4 !important; }
+  .legend--tipos { margin-top: 12px; }
   .chips { margin: 10px 0 6px; flex-wrap: nowrap; gap: 6px; }
   .chip { font-size: 12px; padding: 6px 10px; gap: 6px; }
   .seg { margin-top: 6px; }

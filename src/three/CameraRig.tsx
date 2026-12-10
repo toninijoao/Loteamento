@@ -45,10 +45,12 @@ const LANDSCAPE: Shot[] = [
   // rio & marina: o Paranapanema é o assunto — a câmera olha rio acima (do SSE para o NNO),
   // com o card à esquerda, o rio atravessa a metade direita; do loteamento, só a ponta nordeste
   { section: 'rio', az: 35, tilt: 38, box: [0.03, 0.97, 0.05, 0.95], fit: 'contain', region: [700, 800], river: 'all', card: 'left' },
+  // três tipos de sonho: o bairro inteiro visto do oeste, com o rio ao fundo, acima dos cards
+  { section: 'sonhos', az: -100, tilt: 36, box: [0.06, 0.94, 0.06, 0.95], fit: 'contain', river: 'nearest', card: 'bottom' },
   // escolha: zenital, o loteamento inteiro acima do card
   { section: 'escolha', az: 0, tilt: 3, box: [0.04, 0.96, 0.05, 0.95], fit: 'contain', card: 'bottom' },
-  // reserva
-  { section: 'reserva', az: 28, tilt: 34, box: [0.06, 0.94, 0.12, 0.88], fit: 'contain' },
+  // reserva: o loteamento inteiro à direita do formulário
+  { section: 'reserva', az: 28, tilt: 34, box: [0.04, 0.96, 0.08, 0.92], fit: 'contain', card: 'left' },
 ]
 
 // retrato: o texto fica embaixo em todas as seções; olhando para o leste, a faixa
@@ -57,9 +59,20 @@ const PORTRAIT: Shot[] = [
   { section: 'inicio', az: -75, tilt: 32, box: [0.06, 0.94, 0.08, 0.95], fit: 'contain', river: 'nearest', card: 'bottom' },
   { section: 'bairro', az: 105, tilt: 38, box: [0.06, 0.94, 0.07, 0.95], fit: 'contain', region: [-80, 470], card: 'bottom' },
   { section: 'rio', az: 35, tilt: 36, box: [0.05, 0.95, 0.07, 0.95], fit: 'contain', region: [600, 800], river: 'all', card: 'bottom' },
+  { section: 'sonhos', az: -110, tilt: 36, box: [0.06, 0.94, 0.08, 0.95], fit: 'contain', river: 'nearest', card: 'bottom' },
   { section: 'escolha', az: -90, tilt: 3, box: [0.1, 0.9, 0.06, 0.95], fit: 'contain', card: 'bottom' },
   { section: 'reserva', az: -65, tilt: 34, box: [0.06, 0.94, 0.06, 0.95], fit: 'contain', card: 'bottom' },
 ]
+
+/** posição do elemento na página, somando a cadeia de offsetParent (ignora transforms da animação de entrada) */
+function pageOffset(el: HTMLElement) {
+  let x = 0, y = 0
+  for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) {
+    x += e.offsetLeft
+    y += e.offsetTop
+  }
+  return { x, y }
+}
 
 /** recorta o box do plano pela posição real dos cards da seção (frações da tela) */
 function boxFor(shot: Shot): Shot['box'] {
@@ -67,10 +80,10 @@ function boxFor(shot: Shot): Shot['box'] {
   const section = document.getElementById(shot.section)
   const cards = section ? [...section.querySelectorAll<HTMLElement>(shot.cards ?? '.copy')].filter((c) => c.offsetParent) : []
   if (!shot.card || !section || !cards.length) return shot.box
-  // offsetTop/offsetLeft ignoram o transform da animação de entrada
-  const top = Math.min(...cards.map((c) => c.offsetTop - section.offsetTop)) / window.innerHeight
-  const left = Math.min(...cards.map((c) => c.offsetLeft)) / window.innerWidth
-  const right = Math.max(...cards.map((c) => c.offsetLeft + c.offsetWidth)) / window.innerWidth
+  const sy = pageOffset(section).y
+  const top = Math.min(...cards.map((c) => pageOffset(c).y - sy)) / window.innerHeight
+  const left = Math.min(...cards.map((c) => pageOffset(c).x)) / window.innerWidth
+  const right = Math.max(...cards.map((c) => pageOffset(c).x + c.offsetWidth)) / window.innerWidth
   const above: Shot['box'] = [x0, x1, y0, Math.min(y1, top - 0.035)]
   const beside: Shot['box'] = [Math.max(x0, right + 0.03), x1, y0, y1]
   if (shot.card === 'bottom') return above
@@ -88,6 +101,8 @@ const ORBIT_AMPLITUDE = 4
 const ORBIT_SPEED = 0.035
 
 const DEG = Math.PI / 180
+/** fração do caminho entre duas seções em que a câmera fica parada, em cada ponta */
+const HOLD = 0.12
 /** campo de visão da cena; na vista do lote a lente fecha (teleobjetiva leve) para o rio, a ~1 km, ganhar tamanho */
 const BASE_FOV = 36
 const VISTA_FOV = 27
@@ -206,7 +221,7 @@ const mix = (x: number, y: number, t: number) => x + (y - x) * t
 export default function CameraRig() {
   const lookAt = useRef(new THREE.Vector3())
   const first = useRef(true)
-  const poses = useRef<{ key: string; list: Pose[] }>({ key: '', list: [] })
+  const poses = useRef<{ key: string; list: Pose[]; tops: number[] }>({ key: '', list: [], tops: [] })
   const focus = useRef<{ key: string; pose: Pose | null; vista: ReturnType<typeof vistaPose> }>({ key: '', pose: null, vista: null })
   // pesos animados (GSAP): 0 = câmera do scroll, 1 = no lote / na vista
   const w = useRef({ focus: 0, vista: 0 })
@@ -231,13 +246,26 @@ export default function CameraRig() {
     // a posição dos cards depende do tamanho da janela e das fontes carregadas
     const key = `${MODULE_ID}|${SITE_FRAME.version}|${size.width}x${size.height}|${BASE_FOV}|${document.fonts.status}`
     if (poses.current.key !== key) {
-      poses.current = { key, list: shots.map((s) => solve(s, framePoints(s), BASE_FOV, aspect)) }
+      poses.current = {
+        key,
+        list: shots.map((s) => solve(s, framePoints(s), BASE_FOV, aspect)),
+        tops: shots.map((s) => {
+          const el = document.getElementById(s.section)
+          return el ? pageOffset(el).y : 0
+        }),
+      }
     }
-    const list = poses.current.list
+    const { list, tops } = poses.current
 
-    const f = scrollState.progress * (list.length - 1)
-    const i = Math.min(Math.floor(f), list.length - 2)
-    const t = smooth(Math.min(Math.max(f - i, 0), 1))
+    // capítulo atual a partir da posição real das seções (o rodapé não desloca a última)
+    const y = window.scrollY
+    let i = 0
+    while (i < tops.length - 2 && y >= tops[i + 1]) i++
+    const raw = Math.min(Math.max((y - tops[i]) / Math.max(1, tops[i + 1] - tops[i]), 0), 1)
+    scrollState.f = i + raw
+    // pausa: com o texto de uma seção na tela a câmera fica parada; ela anda entre uma e outra
+    const t = smooth(Math.min(Math.max((raw - HOLD) / (1 - 2 * HOLD), 0), 1))
+    const f = i + t
     const p0 = list[i], p1 = list[i + 1]
 
     vTarget.lerpVectors(p0.target, p1.target, t)

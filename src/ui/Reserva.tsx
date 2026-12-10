@@ -40,7 +40,7 @@ export default function Reserva() {
   }
 
   return (
-    <section className="panel panel--center" id="reserva">
+    <section className="panel panel--left" id="reserva">
       <div className="glass copy" data-reveal>
         <p className="eyebrow">Vagas limitadas • Sem custo para reservar</p>
         <h2>
