@@ -1,7 +1,10 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
+import gsap from 'gsap'
 import { useFrame } from '@react-three/fiber'
 import { scrollState } from '../lib/scroll'
+import { getState, loteById, subscribe } from '../state/store'
+import { HOUSE_HEIGHT } from './Casa'
 import { RIVER_POINTS, SITE, SITE_FRAME } from './env'
 
 /**
@@ -29,7 +32,9 @@ type Shot = {
   river?: 'nearest' | 'all'
   region?: [number, number]
   section: string
-  card?: 'bottom' | 'right' | 'left'
+  card?: 'bottom' | 'right' | 'left' | 'auto'
+  /** seletor dos cards a evitar (padrão: o card de texto da seção) */
+  cards?: string
 }
 
 const LANDSCAPE: Shot[] = [
@@ -56,18 +61,25 @@ const PORTRAIT: Shot[] = [
   { section: 'reserva', az: -65, tilt: 34, box: [0.06, 0.94, 0.06, 0.95], fit: 'contain', card: 'bottom' },
 ]
 
-/** recorta o box do plano pela posição real do card da seção (frações da tela) */
+/** recorta o box do plano pela posição real dos cards da seção (frações da tela) */
 function boxFor(shot: Shot): Shot['box'] {
   const [x0, x1, y0, y1] = shot.box
   const section = document.getElementById(shot.section)
-  const card = section?.querySelector<HTMLElement>('.copy')
-  if (!shot.card || !section || !card) return shot.box
+  const cards = section ? [...section.querySelectorAll<HTMLElement>(shot.cards ?? '.copy')].filter((c) => c.offsetParent) : []
+  if (!shot.card || !section || !cards.length) return shot.box
   // offsetTop/offsetLeft ignoram o transform da animação de entrada
-  const top = (card.offsetTop - section.offsetTop) / window.innerHeight
-  const left = card.offsetLeft / window.innerWidth
-  const right = (card.offsetLeft + card.offsetWidth) / window.innerWidth
-  if (shot.card === 'bottom') return [x0, x1, y0, Math.min(y1, top - 0.035)]
-  if (shot.card === 'left') return [Math.max(x0, right + 0.03), x1, y0, y1]
+  const top = Math.min(...cards.map((c) => c.offsetTop - section.offsetTop)) / window.innerHeight
+  const left = Math.min(...cards.map((c) => c.offsetLeft)) / window.innerWidth
+  const right = Math.max(...cards.map((c) => c.offsetLeft + c.offsetWidth)) / window.innerWidth
+  const above: Shot['box'] = [x0, x1, y0, Math.min(y1, top - 0.035)]
+  const beside: Shot['box'] = [Math.max(x0, right + 0.03), x1, y0, y1]
+  if (shot.card === 'bottom') return above
+  if (shot.card === 'left') return beside
+  if (shot.card === 'auto') {
+    // cards embaixo à esquerda: usa a maior área livre (acima deles ou à direita)
+    const area = (b: Shot['box']) => (b[1] - b[0]) * (b[3] - b[2]) * (window.innerWidth / window.innerHeight)
+    return area(beside) > area(above) ? beside : above
+  }
   return [x0, Math.min(x1, left - 0.03), y0, y1]
 }
 
@@ -76,6 +88,9 @@ const ORBIT_AMPLITUDE = 4
 const ORBIT_SPEED = 0.035
 
 const DEG = Math.PI / 180
+/** campo de visão da cena; na vista do lote a lente fecha (teleobjetiva leve) para o rio, a ~1 km, ganhar tamanho */
+const BASE_FOV = 36
+const VISTA_FOV = 27
 /** muda a cada recarga do módulo (HMR), para os enquadramentos serem recalculados ao editar os planos */
 const MODULE_ID = Math.random().toString(36).slice(2)
 
@@ -92,12 +107,12 @@ function placeCamera(cam: THREE.Camera, target: THREE.Vector3, dist: number, til
 }
 
 /** ajusta alvo e distância até os pontos ocuparem `shot.box` na tela */
-function solve(shot: Shot, pts: THREE.Vector3[], fov: number, aspect: number): Pose {
+function solve(shot: Shot, pts: THREE.Vector3[], fov: number, aspect: number, dist0 = 1500): Pose {
   const tilt = shot.tilt * DEG, az = shot.az * DEG
   const target = new THREE.Vector3()
   pts.forEach((p) => target.add(p))
   target.divideScalar(pts.length)
-  let dist = 1500
+  let dist = dist0
   solverCam.fov = fov
   solverCam.aspect = aspect
   solverCam.near = 1
@@ -106,7 +121,7 @@ function solve(shot: Shot, pts: THREE.Vector3[], fov: number, aspect: number): P
   const [bx0, bx1, by0, by1] = boxFor(shot)
   const tanV = Math.tan((fov * DEG) / 2), tanH = tanV * aspect
 
-  for (let it = 0; it < 40; it++) {
+  for (let it = 0; it < 80; it++) {
     placeCamera(solverCam, target, dist, tilt, az)
     solverCam.lookAt(target)
     solverCam.updateMatrixWorld()
@@ -117,7 +132,8 @@ function solve(shot: Shot, pts: THREE.Vector3[], fov: number, aspect: number): P
       u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v)
     }
     const sw = (u1 - u0) / (bx1 - bx0), sh = (v1 - v0) / (by1 - by0)
-    const scale = shot.fit === 'width' ? sw : Math.max(sw, sh)
+    // passo limitado: alvo e distância corrigidos juntos divergem se a escala muda demais de uma vez
+    const scale = Math.min(2, Math.max(0.5, shot.fit === 'width' ? sw : Math.max(sw, sh)))
     const du = (u0 + u1) / 2 - (bx0 + bx1) / 2
     const dv = (v0 + v1) / 2 - (by0 + by1) / 2
     // eixos da tela projetados no chão
@@ -142,6 +158,46 @@ function framePoints(shot: Shot): THREE.Vector3[] {
   return pts
 }
 
+/**
+ * Voo até o lote escolhido: a câmera vem pela rua, um pouco de lado, para ver a
+ * fachada e o volume da casa; o lote fica na maior área livre ao lado dos cards.
+ */
+function focusPose(id: string, fov: number, aspect: number): Pose | null {
+  const fr = SITE_FRAME.lots.get(id)
+  const lote = loteById(id)
+  if (!fr || !lote) return null
+  const [cx, cz] = fr.center
+  const y = SITE_FRAME.groundY(cx, cz)
+  const r = Math.max(fr.width, fr.depth) / 2 + 1
+  const pts = [-1, 1].flatMap((sx) => [-1, 1].map((sz) => new THREE.Vector3(cx + sx * r, y, cz + sz * r)))
+  pts.push(new THREE.Vector3(cx, y + HOUSE_HEIGHT[lote.modelo_casa] + 2, cz))
+  const az = (Math.atan2(-fr.inward[0], -fr.inward[1]) / DEG) + 28
+  const portrait = aspect < 0.85
+  const shot: Shot = {
+    section: 'escolha', az, tilt: 54, fit: 'contain',
+    box: portrait ? [0.08, 0.92, 0.1, 0.95] : [0.04, 0.97, 0.1, 0.95],
+    card: portrait ? 'bottom' : 'auto', cards: '.copy, .lot-card',
+  }
+  return solve(shot, pts, fov, aspect, r * 4)
+}
+
+/**
+ * vista do lote: a ~15 m de altura sobre o lote (um terceiro andar), voltada para o
+ * trecho de rio mais próximo. Na altura de um térreo as árvores das áreas verdes
+ * escondem o rio; daqui ele aparece no meio do quadro.
+ */
+function vistaPose(id: string) {
+  const fr = SITE_FRAME.lots.get(id)
+  const lote = loteById(id)
+  if (!fr || !lote) return null
+  const [cx, cz] = fr.center
+  const y = SITE_FRAME.groundY(cx, cz)
+  const eye = new THREE.Vector3(cx, y + Math.max(15, HOUSE_HEIGHT[lote.modelo_casa] + 8), cz)
+  const [rx, rz, dy] = RIVER_POINTS.reduce((a, b) => (Math.hypot(b[0] - cx, b[1] - cz) < Math.hypot(a[0] - cx, a[1] - cz) ? b : a))
+  // mira um pouco acima da água: o horizonte e o céu entram no quadro
+  return { eye, look: new THREE.Vector3(rx, y + dy * 0.35, rz) }
+}
+
 const vPos = new THREE.Vector3()
 const vTarget = new THREE.Vector3()
 const smooth = (t: number) => t * t * (3 - 2 * t)
@@ -151,15 +207,31 @@ export default function CameraRig() {
   const lookAt = useRef(new THREE.Vector3())
   const first = useRef(true)
   const poses = useRef<{ key: string; list: Pose[] }>({ key: '', list: [] })
+  const focus = useRef<{ key: string; pose: Pose | null; vista: ReturnType<typeof vistaPose> }>({ key: '', pose: null, vista: null })
+  // pesos animados (GSAP): 0 = câmera do scroll, 1 = no lote / na vista
+  const w = useRef({ focus: 0, vista: 0 })
+
+  useEffect(() => {
+    let last = { focus: false, vista: false }
+    const sync = () => {
+      const s = getState()
+      const next = { focus: s.mapActive && s.selected != null, vista: s.vista && s.selected != null }
+      if (next.focus !== last.focus) gsap.to(w.current, { focus: next.focus ? 1 : 0, duration: 1.8, ease: 'power2.inOut', overwrite: 'auto' })
+      if (next.vista !== last.vista) gsap.to(w.current, { vista: next.vista ? 1 : 0, duration: 2.2, ease: 'power2.inOut', overwrite: 'auto' })
+      last = next
+    }
+    sync()
+    return subscribe(sync)
+  }, [])
 
   useFrame(({ camera, clock, size }, dt) => {
     const cam = camera as THREE.PerspectiveCamera
     const aspect = size.width / size.height
     const shots = aspect < 0.85 ? PORTRAIT : LANDSCAPE
     // a posição dos cards depende do tamanho da janela e das fontes carregadas
-    const key = `${MODULE_ID}|${SITE_FRAME.version}|${size.width}x${size.height}|${cam.fov}|${document.fonts.status}`
+    const key = `${MODULE_ID}|${SITE_FRAME.version}|${size.width}x${size.height}|${BASE_FOV}|${document.fonts.status}`
     if (poses.current.key !== key) {
-      poses.current = { key, list: shots.map((s) => solve(s, framePoints(s), cam.fov, aspect)) }
+      poses.current = { key, list: shots.map((s) => solve(s, framePoints(s), BASE_FOV, aspect)) }
     }
     const list = poses.current.list
 
@@ -169,22 +241,51 @@ export default function CameraRig() {
     const p0 = list[i], p1 = list[i + 1]
 
     vTarget.lerpVectors(p0.target, p1.target, t)
-    const dist = mix(p0.dist, p1.dist, t)
-    const tilt = mix(p0.tilt, p1.tilt, t) * DEG
+    let dist = mix(p0.dist, p1.dist, t)
+    let tiltDeg = mix(p0.tilt, p1.tilt, t)
     // a órbita só existe no hero e some conforme o scroll avança
     const heroWeight = Math.max(0, 1 - f)
-    const az = (mix(p0.az, p1.az, t) + Math.sin(clock.elapsedTime * ORBIT_SPEED) * ORBIT_AMPLITUDE * heroWeight) * DEG
-    placeCamera(camera, vTarget, dist, tilt, az, vPos)
+    let azDeg = mix(p0.az, p1.az, t) + Math.sin(clock.elapsedTime * ORBIT_SPEED) * ORBIT_AMPLITUDE * heroWeight
+
+    // lote escolhido: o enquadramento depende do lote, da janela e de onde estão os cards
+    const sel = getState().selected
+    const fkey = `${key}|${sel}|${document.querySelector('.lot-card') ? 1 : 0}`
+    if (sel && focus.current.key !== fkey) {
+      focus.current = { key: fkey, pose: focusPose(sel, BASE_FOV, aspect), vista: vistaPose(sel) }
+      if (import.meta.env.DEV) (window as unknown as { __focus: unknown }).__focus = { ...focus.current, frame: SITE_FRAME.lots.get(sel), site: SITE.toArray() }
+    }
+    const wf = w.current.focus, wv = w.current.vista
+    const fp = focus.current.pose
+    if (fp && wf > 0) {
+      vTarget.lerp(fp.target, wf)
+      // a distância em escala logarítmica: o voo desacelera ao chegar perto
+      dist = Math.exp(mix(Math.log(dist), Math.log(fp.dist), wf))
+      tiltDeg = mix(tiltDeg, fp.tilt, wf)
+      const dAz = ((((fp.az - azDeg) % 360) + 540) % 360) - 180
+      azDeg += dAz * wf
+    }
+    placeCamera(camera, vTarget, dist, tiltDeg * DEG, azDeg * DEG, vPos)
+    const vp = focus.current.vista
+    if (vp && wv > 0) {
+      vPos.lerp(vp.eye, wv)
+      vTarget.lerp(vp.look, wv)
+    }
 
     if (first.current) {
       camera.position.copy(vPos)
       lookAt.current.copy(vTarget)
       first.current = false
     }
-    const k = 1 - Math.exp(-dt * 3) // amortecimento independente de FPS
+    // amortecimento independente de FPS; no lote, mais firme (o GSAP já suaviza o voo)
+    const k = 1 - Math.exp(-dt * mix(3, 7, Math.max(w.current.focus, w.current.vista)))
     camera.position.lerp(vPos, k)
     lookAt.current.lerp(vTarget, k)
     camera.lookAt(lookAt.current)
+    const fov = mix(BASE_FOV, VISTA_FOV, w.current.vista)
+    if (Math.abs(cam.fov - fov) > 1e-3) {
+      cam.fov = fov
+      cam.updateProjectionMatrix()
+    }
   })
 
   return null

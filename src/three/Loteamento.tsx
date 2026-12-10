@@ -301,7 +301,8 @@ function Lotes({ site }: { site: SiteData }) {
   const centers = useMemo(() => site.lotes.map((l) => centroid(l.poly)), [site])
   const lotAt = (e: ThreeEvent<PointerEvent | MouseEvent>) => (e.faceIndex == null ? null : LOTES[lotOf[e.faceIndex * 3]])
 
-  const active = useStore((s) => s.mapActive)
+  // na vista do lote o mapa não responde
+  const active = useStore((s) => s.mapActive && !s.vista)
   const onMove = (e: ThreeEvent<PointerEvent>) => {
     if (!active) return
     e.stopPropagation()
@@ -338,9 +339,10 @@ function LotBadges({ site, centers }: { site: SiteData; centers: [number, number
   const hovered = useStore((s) => s.hovered)
   const selected = useStore((s) => s.selected)
   const overrides = useStore((s) => s.overrides)
-  const active = useStore((s) => s.mapActive)
+  const active = useStore((s) => s.mapActive && !s.vista)
   if (!active) return null
-  const ids = [...new Set([selected, hovered].filter((x): x is string => !!x))]
+  // o lote escolhido já tem o card (e a casa): a etiqueta fica só para o hover nos outros
+  const ids = hovered && hovered !== selected ? [hovered] : []
   return (
     <>
       {ids.map((id) => {

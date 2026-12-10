@@ -18,6 +18,8 @@ export type Filters = {
 export type State = {
   /** o mapa só responde ao mouse com a seção "Escolha o seu lote" na tela */
   mapActive: boolean
+  /** câmera na altura dos olhos, no lote escolhido, olhando para o rio */
+  vista: boolean
   hovered: string | null
   selected: string | null
   filters: Filters
@@ -40,6 +42,7 @@ function loadOverrides(): Record<string, Status> {
 
 let state: State = {
   mapActive: false,
+  vista: false,
   hovered: null,
   selected: null,
   filters: { status: { disponivel: true, reservado: true, vendido: true }, area: 'todos', tipo: 'todos' },
@@ -51,7 +54,9 @@ const listeners = new Set<() => void>()
 export const getState = () => state
 export function subscribe(fn: () => void) {
   listeners.add(fn)
-  return () => listeners.delete(fn)
+  return () => {
+    listeners.delete(fn)
+  }
 }
 function set(patch: Partial<State>) {
   state = { ...state, ...patch }
@@ -80,13 +85,16 @@ export const loteById = (id: string | null) => (id == null ? null : LOTES[LOTE_I
 // ---------------------------------------------------------------- ações
 
 export const setMapActive = (on: boolean) => {
-  if (state.mapActive !== on) set(on ? { mapActive: true } : { mapActive: false, hovered: null })
+  if (state.mapActive !== on) set(on ? { mapActive: true } : { mapActive: false, hovered: null, vista: false })
 }
 export const setHovered = (id: string | null) => {
   if (state.hovered !== id) set({ hovered: id })
 }
 export const select = (id: string | null) => {
-  if (state.selected !== id) set({ selected: id })
+  if (state.selected !== id) set({ selected: id, vista: false })
+}
+export const setVista = (on: boolean) => {
+  if (state.vista !== on && (!on || state.selected)) set({ vista: on, hovered: null })
 }
 export const setFilters = (patch: Partial<Filters>) => {
   const filters = { ...state.filters, ...patch }

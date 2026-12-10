@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { LotFrame } from './world/lotFrame'
 
 /**
  * Constantes do ambiente. Sistema local: 1 unidade = 1 m, origem no centro do
@@ -38,6 +39,10 @@ export const SITE_FRAME = {
   outline: [] as [number, number][],
   /** contorno + vértices de todos os lotes, para enquadrar trechos do loteamento */
   points: [] as [number, number][],
+  /** testada/fundo de cada lote, para a casa e o voo da câmera */
+  lots: new Map<string, LotFrame>(),
+  /** altura do chão do loteamento */
+  groundY: (_x: number, _z: number) => SITE.y,
 }
 
 /** trechos do Rio Paranapanema ao norte/nordeste do loteamento [x, z, y relativo ao chão] (do satélite; ao sul a margem entra na névoa da borda) */

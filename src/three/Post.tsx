@@ -1,6 +1,8 @@
-import { forwardRef, useMemo } from 'react'
+import { forwardRef, useEffect, useMemo, useRef } from 'react'
 import { Uniform, Vector3 } from 'three'
-import { BlendFunction, Effect, KernelSize, ToneMappingMode } from 'postprocessing'
+import gsap from 'gsap'
+import { BlendFunction, Effect, KernelSize, ToneMappingMode, type TiltShiftEffect } from 'postprocessing'
+import { getState, subscribe } from '../state/store'
 import { EffectComposer, TiltShift, ToneMapping, Vignette } from '@react-three/postprocessing'
 
 /**
@@ -50,10 +52,26 @@ const WarmGrade = forwardRef<WarmGradeEffect>(function WarmGrade(_, ref) {
  * crescendo para cima e para baixo), grading quente e vinheta leve.
  * Não roda no celular: lá a cena vai sem pós-processamento.
  */
+/** faixa nítida do tilt-shift: estreita na maquete, larga no lote (a casa fica nítida), nenhuma na vista */
+const FOCUS_AREA = { mapa: 0.42, lote: 0.95, vista: 3 }
+
 export default function Post() {
+  const tilt = useRef<TiltShiftEffect>(null)
+  useEffect(() => {
+    let last = ''
+    const sync = () => {
+      const s = getState()
+      const mode = s.selected && s.vista ? 'vista' : s.selected && s.mapActive ? 'lote' : 'mapa'
+      if (mode === last || !tilt.current) return
+      last = mode
+      gsap.to(tilt.current, { focusArea: FOCUS_AREA[mode], duration: 1.6, ease: 'power2.inOut', overwrite: 'auto' })
+    }
+    sync()
+    return subscribe(sync)
+  }, [])
   return (
     <EffectComposer multisampling={4} enableNormalPass={false}>
-      <TiltShift focusArea={0.42} feather={0.32} offset={0.04} rotation={0} kernelSize={KernelSize.MEDIUM} />
+      <TiltShift ref={tilt} focusArea={FOCUS_AREA.mapa} feather={0.32} offset={0.04} rotation={0} kernelSize={KernelSize.MEDIUM} />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       <WarmGrade />
       <Vignette offset={0.32} darkness={0.42} />

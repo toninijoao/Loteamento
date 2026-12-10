@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { LOTES, MODELO_LABEL, STATUS_LABEL, TIPO_LABEL, type Status } from '../data/loteamento'
-import { getState, loteById, matches, select, setFilters, setMapActive, statusOf, toggleStatus, useStore } from '../state/store'
+import { getState, loteById, matches, select, setFilters, setMapActive, setVista, statusOf, toggleStatus, useStore } from '../state/store'
 import { scrollToSection } from '../lib/scroll'
 
 const STATUS_ORDER: Status[] = ['disponivel', 'reservado', 'vendido']
@@ -141,19 +141,44 @@ function LoteCard() {
         <dt>Sugestão</dt>
         <dd>{MODELO_LABEL[lote.modelo_casa]}</dd>
       </dl>
-      {livre ? (
-        <button type="button" className="btn lot-card__cta" onClick={() => scrollToSection('reserva')}>
-          Reservar este lote
+      <div className="lot-card__acoes">
+        {livre ? (
+          <button type="button" className="btn lot-card__cta" onClick={() => scrollToSection('reserva')}>
+            Reservar este lote
+          </button>
+        ) : (
+          <p className="muted">Este lote já está {status === 'vendido' ? 'vendido' : 'reservado'}. Escolha outro no mapa.</p>
+        )}
+        <button type="button" className="btn btn--soft lot-card__cta" onClick={() => setVista(true)}>
+          Ver vista daqui
         </button>
-      ) : (
-        <p className="muted">Este lote já está {status === 'vendido' ? 'vendido' : 'reservado'}. Escolha outro no mapa.</p>
-      )}
+      </div>
     </aside>
+  )
+}
+
+/** barra da vista do lote: os cards saem e fica só o horizonte */
+function VistaBar() {
+  const lote = loteById(useStore((s) => s.selected))
+  if (!lote) return null
+  return (
+    <div className="glass vista-bar" role="status">
+      <span>
+        <strong>
+          Vista do Lote {String(lote.numero).padStart(2, '0')} · Quadra {lote.quadra}
+        </strong>
+        <small>A 15 m de altura, na direção do Rio Paranapanema</small>
+      </span>
+      <button type="button" className="btn" onClick={() => setVista(false)}>
+        Voltar ao lote
+      </button>
+    </div>
   )
 }
 
 export default function Escolha() {
   const hasSel = useStore((s) => s.selected != null)
+  const vista = useStore((s) => s.vista)
 
   // o mapa só responde ao mouse com esta seção ocupando o meio da tela
   useEffect(() => {
@@ -170,9 +195,10 @@ export default function Escolha() {
   }, [])
 
   return (
-    <section className={`panel panel--left panel--bottom escolha${hasSel ? ' escolha--sel' : ''}`} id="escolha">
+    <section className={`panel panel--left panel--bottom escolha${hasSel ? ' escolha--sel' : ''}${vista ? ' escolha--vista' : ''}`} id="escolha">
       <Filtros />
       <LoteCard />
+      {vista && <VistaBar />}
     </section>
   )
 }

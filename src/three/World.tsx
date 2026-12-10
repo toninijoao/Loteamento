@@ -2,6 +2,8 @@ import { Suspense, useCallback, useEffect, useState } from 'react'
 import { useThree } from '@react-three/fiber'
 import { loadWorld, type TerrainMeta, type WorldData } from './world/loadWorld'
 import { prepareSite, type SiteData } from './world/site'
+import { computeLotFrames, type LotFrame } from './world/lotFrame'
+import Casa from './Casa'
 import Terrain from './Terrain'
 import River from './River'
 import Loteamento from './Loteamento'
@@ -11,7 +13,7 @@ import { SITE, SITE_FRAME } from './env'
 /** Carrega os dados assados e monta terreno, rio e loteamento. */
 export default function World({ onMeta }: { onMeta?: (m: TerrainMeta) => void }) {
   const gl = useThree((s) => s.gl)
-  const [data, setData] = useState<{ world: WorldData; site: SiteData } | null>(null)
+  const [data, setData] = useState<{ world: WorldData; site: SiteData; frames: Map<string, LotFrame> } | null>(null)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -24,8 +26,11 @@ export default function World({ onMeta }: { onMeta?: (m: TerrainMeta) => void })
         SITE.set(site.center[0], site.groundY(site.center[0], site.center[1]), site.center[1])
         SITE_FRAME.outline = site.outline
         SITE_FRAME.points = [...site.outline, ...site.lotes.flatMap((l) => l.poly), ...site.areas.flatMap((a) => a.poly)]
+        const frames = computeLotFrames(site)
+        SITE_FRAME.lots = frames
+        SITE_FRAME.groundY = site.groundY
         SITE_FRAME.version++
-        setData({ world, site })
+        setData({ world, site, frames })
         onMeta?.(world.meta)
       })
       .catch((err) => {
@@ -55,11 +60,12 @@ export default function World({ onMeta }: { onMeta?: (m: TerrainMeta) => void })
       </mesh>
     )
   }
-  const { world, site } = data
+  const { world, site, frames } = data
   return (
     <>
       <Terrain world={world} />
       <Loteamento site={site} />
+      <Casa site={site} frames={frames} />
       <Suspense fallback={null}>
         <River world={world} />
       </Suspense>
