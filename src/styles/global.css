@@ -1,0 +1,95 @@
+:root {
+  --agua: #1f9e8a;
+  --misto: #f0a04b;
+  --institucional: #f5d76e;
+  --reservado: #f5d76e;
+  --vendido: #2b2b2b;
+  --tinta: #0f1d1c;
+  --papel: #f4f1ea;
+  --vidro: rgba(244, 241, 234, 0.62);
+  --vidro-borda: rgba(255, 255, 255, 0.55);
+  --serif: 'Fraunces', Georgia, serif;
+  --sans: 'Manrope', system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; }
+html, body { background: #c9d6dc; color: var(--tinta); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+
+.canvas-wrap { position: fixed; inset: 0; z-index: 0; }
+
+/* a página rola por cima do canvas; só os cards capturam o mouse */
+.story { position: relative; z-index: 1; pointer-events: none; }
+.story a, .story button, .story input, .glass { pointer-events: auto; }
+
+.topbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 18px clamp(18px, 4vw, 48px);
+}
+.topbar__logo { height: 38px; width: auto; filter: drop-shadow(0 2px 10px rgba(0,0,0,.25)); }
+
+.panel { min-height: 100vh; display: flex; align-items: center; padding: 0 clamp(18px, 6vw, 96px); }
+.panel--hero { flex-direction: column; justify-content: center; align-items: flex-start; position: relative; }
+.panel--right { justify-content: flex-end; }
+.panel--center { justify-content: center; }
+
+.copy { max-width: 520px; }
+.panel--hero .copy { max-width: 760px; color: #fff; text-shadow: 0 2px 24px rgba(0, 0, 0, .35); }
+
+.glass {
+  background: var(--vidro);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid var(--vidro-borda);
+  border-radius: 22px;
+  padding: clamp(22px, 3vw, 36px);
+  box-shadow: 0 20px 60px rgba(15, 29, 28, .18);
+}
+
+.eyebrow { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; font-weight: 700; margin-bottom: 14px; opacity: .8; }
+h1, h2 { font-family: var(--serif); font-weight: 300; line-height: 1.02; letter-spacing: -.02em; }
+h1 { font-size: clamp(44px, 7.5vw, 104px); }
+h2 { font-size: clamp(32px, 4vw, 52px); margin-bottom: 14px; }
+.lead { font-size: clamp(17px, 1.6vw, 21px); margin-top: 20px; max-width: 520px; }
+p { line-height: 1.55; }
+.muted { opacity: .65; font-size: 14px; }
+
+.scroll-hint {
+  position: absolute; bottom: 32px; left: 50%; transform: translateX(-50%);
+  color: #fff; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; opacity: .85;
+}
+
+.legend { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin: 16px 0; font-size: 14px; }
+.legend li { display: flex; align-items: center; gap: 8px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.dot--livre { background: var(--agua); }
+.dot--reservado { background: var(--reservado); }
+.dot--vendido { background: var(--vendido); }
+.dot--misto { background: transparent; border: 2px solid var(--misto); }
+
+.form { display: grid; gap: 10px; margin-top: 18px; }
+.form input {
+  font: inherit; padding: 14px 16px; border-radius: 12px;
+  border: 1px solid rgba(15, 29, 28, .15); background: rgba(255, 255, 255, .75);
+}
+.btn {
+  font: inherit; font-weight: 700; cursor: pointer; text-decoration: none;
+  padding: 14px 22px; border-radius: 999px; border: 0;
+  background: var(--agua); color: #fff; transition: transform .2s, background .2s;
+}
+.btn:hover { transform: translateY(-1px); background: #188a78; }
+.btn--ghost { background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.6); backdrop-filter: blur(10px); padding: 10px 18px; font-size: 14px; }
+
+.footer {
+  pointer-events: auto;
+  display: flex; flex-wrap: wrap; gap: 24px; justify-content: space-between; align-items: flex-end;
+  padding: 40px clamp(18px, 6vw, 96px); background: var(--papel); font-size: 13px;
+}
+.footer__brand { display: flex; gap: 16px; align-items: center; }
+.footer__brand img { height: 44px; width: auto; }
+.footer__legal { max-width: 520px; text-align: right; }
+
+@media (max-width: 720px) {
+  .panel--right, .panel--center { justify-content: flex-start; }
+  .footer__legal { text-align: left; }
+}

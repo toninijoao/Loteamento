@@ -1,0 +1,30 @@
+{
+  "center": {
+    "lat": -23.168524,
+    "lng": -49.385022
+  },
+  "sizeMeters": 3000,
+  "bbox": {
+    "west": -49.39967877442805,
+    "south": -23.181998051080352,
+    "east": -49.37036522557196,
+    "north": -23.15504859275969
+  },
+  "satellite": {
+    "file": "satellite.jpg",
+    "width": 5464,
+    "height": 5464,
+    "source": "Mapbox Static Images"
+  },
+  "elevation": {
+    "file": "elevation.bin",
+    "format": "float32le",
+    "grid": 513,
+    "rowOrder": "north-to-south",
+    "source": "AWS Terrarium",
+    "minMeters": 477.9755829870701,
+    "maxMeters": 607.3084689080715
+  },
+  "attribution": "© Mapbox © OpenStreetMap · Relevo: SRTM/NASA via AWS Terrain Tiles",
+  "generatedAt": "2026-12-10T06:36:30.138Z"
+}
