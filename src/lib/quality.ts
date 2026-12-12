@@ -22,7 +22,10 @@ export const LITE = TIER === 'lite'
 
 export const QUALITY = LITE
   ? { dpr: [1, 1.5] as [number, number], shadowMap: 2048, waterRes: 256, satellite: '2k' as const, post: false }
-  : { dpr: [1, 1.75] as [number, number], shadowMap: 4096, waterRes: 512, satellite: '4k' as const, post: true }
+  : // pós-processamento desligado também no desktop: o grading/tilt-shift deixava a cena
+    // esbranquiçada e, na maioria das máquinas, o monitor de FPS o desligava após ~10 s,
+    // mudando as cores no meio da visita. Sem ele as cores ficam vivas desde o início.
+    { dpr: [1, 1.75] as [number, number], shadowMap: 4096, waterRes: 512, satellite: '4k' as const, post: false }
 
 /** quem pediu menos movimento no sistema também ganha voos de câmera mais curtos */
 export const REDUCED_MOTION = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches

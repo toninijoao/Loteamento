@@ -54,14 +54,17 @@ export default function World({ onMeta }: { onMeta?: (m: TerrainMeta) => void })
     refreshShadows()
   }, [gl, data, refreshShadows])
 
-  if (!data) {
-    return (
-      <mesh rotation-x={-Math.PI / 2}>
-        <planeGeometry args={[3000, 3000, 1, 1]} />
-        <meshStandardMaterial color={failed ? '#5d7a4a' : '#7d8a6a'} roughness={1} />
-      </mesh>
-    )
-  }
+  // a tela de abertura (index.html) sai quando o terreno já foi desenhado: dois
+  // quadros depois de montar, para a primeira imagem já ser a cena pronta
+  useEffect(() => {
+    if (!data && !failed) return
+    let raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() => document.getElementById('splash')?.classList.add('off'))
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [data, failed])
+
+  if (!data) return null
   const { world, site, frames } = data
   return (
     <>

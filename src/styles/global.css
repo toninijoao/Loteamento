@@ -27,7 +27,7 @@
 }
 
 * { box-sizing: border-box; margin: 0; }
-html, body { background: #9fb0a8; color: var(--brand-ink); font-family: var(--sans); font-weight: 400; -webkit-font-smoothing: antialiased; }
+html, body { background: #14110d; color: var(--brand-ink); font-family: var(--sans); font-weight: 400; -webkit-font-smoothing: antialiased; }
 
 .canvas-wrap { position: fixed; inset: 0; z-index: 0; }
 

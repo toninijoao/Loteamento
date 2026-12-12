@@ -9,8 +9,38 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+    <!-- tela de abertura: aparece antes de qualquer JS e cobre o fundo enquanto a cena 3D carrega -->
+    <style>
+      html, body { background: #14110d; }
+      #splash {
+        position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center;
+        background: radial-gradient(120% 90% at 50% 40%, #1f2a1c 0%, #14110d 70%);
+        transition: opacity .8s ease, visibility 0s linear .8s;
+      }
+      #splash.off { opacity: 0; visibility: hidden; }
+      #splash .in { display: grid; justify-items: center; gap: 28px; }
+      #splash img { width: min(320px, 64vw); height: auto; animation: splash-in 1s ease both; }
+      #splash .bar { width: 140px; height: 3px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; }
+      #splash .bar::after {
+        content: ""; display: block; width: 40%; height: 100%; border-radius: 3px; background: #f5b335;
+        animation: splash-bar 1.2s ease-in-out infinite;
+      }
+      @keyframes splash-in { from { opacity: 0; transform: translateY(8px); } }
+      @keyframes splash-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+      @media (prefers-reduced-motion: reduce) { #splash img, #splash .bar::after { animation: none; } }
+    </style>
   </head>
   <body>
+    <div id="splash" role="status" aria-label="Carregando">
+      <div class="in">
+        <img src="/ref/logo-beira-rio-horizontal.png" alt="Loteamento Alto Beira Rio" />
+        <div class="bar"></div>
+      </div>
+    </div>
+    <script>
+      // segurança: se o 3D demorar demais ou falhar, a página aparece mesmo assim
+      setTimeout(function () { var s = document.getElementById('splash'); if (s) s.classList.add('off') }, 15000)
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
