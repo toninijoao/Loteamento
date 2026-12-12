@@ -50,7 +50,7 @@ const LANDSCAPE: Shot[] = [
   // três tipos de sonho: o bairro inteiro visto do oeste, com o rio ao fundo, acima dos cards
   { section: 'sonhos', az: -100, tilt: 36, box: [0.06, 0.94, 0.06, 0.95], fit: 'contain', river: 'nearest', card: 'bottom' },
   // escolha: zenital, o loteamento inteiro acima do card
-  { section: 'escolha', az: 0, tilt: 3, box: [0.04, 0.96, 0.05, 0.95], fit: 'contain', card: 'bottom' },
+  { section: 'escolha', az: 0, tilt: 24, box: [0.04, 0.96, 0.05, 0.95], fit: 'contain', card: 'bottom' },
   // reserva: o loteamento inteiro à direita do formulário
   { section: 'reserva', az: 28, tilt: 34, box: [0.04, 0.96, 0.08, 0.92], fit: 'contain', card: 'left' },
 ]
@@ -63,7 +63,7 @@ const PORTRAIT: Shot[] = [
   { section: 'bairro', az: 105, tilt: 38, box: [0.06, 0.94, 0.07, 0.95], fit: 'contain', region: [-80, 470], card: 'bottom' },
   { section: 'rio', az: 35, tilt: 36, box: [0.05, 0.95, 0.07, 0.95], fit: 'contain', region: [600, 800], river: 'all', card: 'bottom' },
   { section: 'sonhos', az: -110, tilt: 36, box: [0.06, 0.94, 0.08, 0.95], fit: 'contain', river: 'nearest', card: 'bottom' },
-  { section: 'escolha', az: -90, tilt: 3, box: [0.1, 0.9, 0.06, 0.95], fit: 'contain', card: 'bottom' },
+  { section: 'escolha', az: -90, tilt: 20, box: [0.1, 0.9, 0.06, 0.95], fit: 'contain', card: 'bottom' },
   { section: 'reserva', az: -65, tilt: 34, box: [0.06, 0.94, 0.06, 0.95], fit: 'contain', card: 'bottom' },
 ]
 

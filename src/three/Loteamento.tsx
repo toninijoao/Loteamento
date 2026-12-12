@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Html } from '@react-three/drei'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
+import gsap from 'gsap'
 import { scrollState } from '../lib/scroll'
 import { LITE, REDUCED_MOTION } from '../lib/quality'
 import { useModel } from './models'
@@ -57,6 +58,71 @@ const LOT_GAP = 0.35
 const MISTO_BORDER = 1.1
 /** faixa de transição em volta do contorno, de opaca a transparente sobre o satélite */
 const FEATHER = 16
+
+/**
+ * Lotes destacados por um filtro "levantam" como placas: altura (m), inclinação
+ * (m por m, ~4°) e a direção em que o lote sobe mais (x, z; para o sul, em direção à câmera).
+ */
+const LIFT = { altura: 6, espessura: 1.4, inclinacao: 0.08, dir: [0.35, 1] as [number, number] }
+
+/**
+ * "Camada virtual": uma placa translúcida, de vidro esverdeado, que flutua acima de
+ * cada lote destacado pelo filtro (o lote de verdade continua no chão, visível por
+ * baixo). Usa a mesma geometria dos lotes: topo + laterais, e descarta os não destacados.
+ */
+function makeGhostMaterial(uLift: { value: number }) {
+  const d = new THREE.Vector2(...LIFT.dir).normalize()
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uLift, uTime: { value: 0 } },
+    // a cena usa profundidade logarítmica: sem estes trechos a placa some atrás do terreno
+    vertexShader: /* glsl */ `
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      attribute vec2 aCenter;
+      attribute float aTop;
+      attribute float aWall;
+      attribute float aSel;
+      uniform float uLift;
+      varying float vWall;
+      varying float vTop;
+      varying float vOn;
+      varying vec2 vLocal;
+      void main() {
+        vec3 p = position;
+        float tiltD = dot(p.xz - aCenter, vec2(${d.x.toFixed(3)}, ${d.y.toFixed(3)}));
+        float top = ${LIFT.altura.toFixed(2)} + ${LIFT.inclinacao.toFixed(3)} * tiltD;
+        // a base da placa (laterais, aTop = 0) fica ESPESSURA abaixo do topo
+        p.y += uLift * (top - (1.0 - aTop) * aWall * ${LIFT.espessura.toFixed(2)});
+        vWall = aWall;
+        vTop = aTop;
+        vOn = aSel * uLift;
+        vLocal = p.xz - aCenter;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        #include <logdepthbuf_vertex>
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      #include <logdepthbuf_pars_fragment>
+      uniform float uTime;
+      varying float vWall;
+      varying float vTop;
+      varying float vOn;
+      varying vec2 vLocal;
+      void main() {
+        #include <logdepthbuf_fragment>
+        if (vOn < 0.02) discard;
+        vec3 glass = vec3(0.30, 0.85, 0.32); // verde vivo, no tom do gramado
+        // topo: véu leve com um brilho que corre devagar; laterais: mais claras no alto
+        float sheen = 0.5 + 0.5 * sin(dot(vLocal, vec2(0.12, 0.05)) - uTime * 1.6);
+        float a = mix(0.32 + 0.10 * sheen, 0.25 + 0.45 * vTop, vWall);
+        glass += 0.12 * sheen; // brilho que corre, levemente mais claro
+        gl_FragColor = vec4(glass, a * clamp(vOn, 0.0, 1.0));
+      }
+    `,
+  })
+}
 
 /** tipo de textura procedural por vértice */
 const TEX = { liso: 0, asfalto: 1, solo: 2, lote: 3 } as const
@@ -119,6 +185,26 @@ class Builder {
     for (const [a, b, c] of tris) this.tri([[...all[a], 1], [...all[b], 1], [...all[c], 1]], lift, t)
   }
 
+  /**
+   * Laterais do polígono (para o lote "levantar" no filtro): em repouso têm altura
+   * zero; `top` recebe 0 (base) ou 1 (topo) por vértice, e o shader sobe só o topo.
+   */
+  wall(p: Poly, color: string, lift: number, top: number[]) {
+    this.c.set(color)
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i], b = p[(i + 1) % p.length]
+      // as duas faces (sem DoubleSide, que inverteria a normal e deixaria a lateral preta)
+      const quad: [[number, number], number][] = [
+        [a, 0], [b, 0], [b, 1], [a, 0], [b, 1], [a, 1],
+        [a, 0], [b, 1], [b, 0], [a, 0], [a, 1], [b, 1],
+      ]
+      for (const [q, up] of quad) {
+        this.v(q[0], q[1], lift, TEX.liso, 1)
+        top.push(up)
+      }
+    }
+  }
+
   /** faixa entre dois polígonos com os mesmos vértices; alpha vai de aIn (inner) a aOut (outer) */
   ring(outer: Poly, inner: Poly, color: string, lift: number, t: number = TEX.liso, aIn = 1, aOut = 1) {
     this.c.set(color)
@@ -160,6 +246,8 @@ type LotUniforms = {
   uStatus: { value: number }
   uBare: { value: THREE.Color }
   uLawn: { value: THREE.Color }
+  /** 0–1: quanto os lotes destacados pelo filtro estão levantados */
+  uLift: { value: number }
 }
 
 function makeGroundMaterial(transparent = false, lots?: LotUniforms) {
@@ -167,11 +255,11 @@ function makeGroundMaterial(transparent = false, lots?: LotUniforms) {
   // lotes: a cor do vértice é a do status; o shader mistura com a cor por tipo e
   // com a terra nua, conforme a narrativa (uReveal / uStatus)
   const LOT_V = lots
-    ? 'attribute vec3 aTypeColor;\nattribute float aLotX;\nattribute vec2 aFx;\nvarying vec3 vTypeColor;\nvarying float vLotX;\nvarying vec2 vFx;\n'
+    ? 'attribute vec3 aTypeColor;\nattribute float aLotX;\nattribute vec2 aFx;\nattribute vec2 aCenter;\nattribute float aTop;\nattribute float aWall;\nattribute float aSel;\nuniform float uLift;\nvarying vec3 vTypeColor;\nvarying float vLotX;\nvarying vec2 vFx;\nvarying float vWall;\n'
     : ''
-  const LOT_VM = lots ? 'vTypeColor = aTypeColor;\nvLotX = aLotX;\nvFx = aFx;\n' : ''
+  const LOT_VM = lots ? 'vTypeColor = aTypeColor;\nvLotX = aLotX;\nvFx = aFx;\nvWall = aWall;\n' : ''
   const LOT_F = lots
-    ? 'uniform float uReveal;\nuniform float uType;\nuniform float uStatus;\nuniform vec3 uBare;\nuniform vec3 uLawn;\nvarying vec3 vTypeColor;\nvarying float vLotX;\nvarying vec2 vFx;\n'
+    ? 'uniform float uReveal;\nuniform float uType;\nuniform float uStatus;\nuniform vec3 uBare;\nuniform vec3 uLawn;\nvarying vec3 vTypeColor;\nvarying float vLotX;\nvarying vec2 vFx;\nvarying float vWall;\n'
     : ''
   const LOT_FM = lots
     ? /* glsl */ `
@@ -191,6 +279,7 @@ function makeGroundMaterial(transparent = false, lots?: LotUniforms) {
     if (lots) Object.assign(shader.uniforms, lots)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aTex;\nvarying float vTex;\nvarying vec2 vWXZ;\n' + LOT_V)
+      
       .replace('#include <project_vertex>', '#include <project_vertex>\nvTex = aTex;\nvWXZ = (modelMatrix * vec4(transformed, 1.0)).xz;\n' + LOT_VM)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vTex;\nvarying vec2 vWXZ;\n' + LOT_F + NOISE_GLSL)
@@ -390,17 +479,23 @@ function centroid(p: Poly): [number, number] {
  * partir do store (sem reconstruir a geometria) a cada mudança de estado.
  */
 function Lotes({ site }: { site: SiteData }) {
-  const { geo, mat, uniforms, lotOf, role } = useMemo(() => {
+  const { geo, mat, ghost, uniforms, lotOf, role } = useMemo(() => {
     const b = new Builder(site.groundY)
-    const lotOf: number[] = [], role: number[] = []
-    const mark = (from: number, i: number, r: number) => {
-      for (let v = from; v < b.count; v++) lotOf.push(i), role.push(r)
+    const lotOf: number[] = [], role: number[] = [], top: number[] = [], wall: number[] = []
+    const mark = (from: number, i: number, r: number, isWall = false) => {
+      for (let v = from; v < b.count; v++) {
+        lotOf.push(i), role.push(r), wall.push(isWall ? 1 : 0)
+        if (!isWall) top.push(1)
+      }
     }
     site.lotes.forEach((l, i) => {
       const lot = offsetPoly(l.poly, -LOT_GAP)
       let from = b.count
       b.fill(lot, LOT_COLORS.disponivel, LAYER.lote, TEX.lote)
       mark(from, i, ROLE.fill)
+      from = b.count
+      b.wall(lot, LOT_COLORS.disponivel, LAYER.lote, top)
+      mark(from, i, ROLE.fill, true)
       if (l.tipo === 'misto') {
         from = b.count
         b.ring(lot, offsetPoly(l.poly, -LOT_GAP - MISTO_BORDER), LOT_COLORS.misto, LAYER.borda)
@@ -421,14 +516,28 @@ function Lotes({ site }: { site: SiteData }) {
     geo.setAttribute('aTypeColor', new THREE.BufferAttribute(typeCol, 3))
     geo.setAttribute('aLotX', new THREE.BufferAttribute(lotX, 1))
     geo.setAttribute('aFx', new THREE.BufferAttribute(new Float32Array(lotOf.length * 2), 2))
+    // levantar no filtro: centro do lote, topo/base e lateral por vértice, e quem está destacado
+    const centers = site.lotes.map((l) => centroid(l.poly))
+    const center = new Float32Array(lotOf.length * 2)
+    lotOf.forEach((li, v) => center.set(centers[li], v * 2))
+    geo.setAttribute('aCenter', new THREE.BufferAttribute(center, 2))
+    geo.setAttribute('aTop', new THREE.BufferAttribute(Float32Array.from(top), 1))
+    geo.setAttribute('aWall', new THREE.BufferAttribute(Float32Array.from(wall), 1))
+    geo.setAttribute('aSel', new THREE.BufferAttribute(new Float32Array(lotOf.length), 1))
+    // as laterais têm área zero em repouso: normal para cima (a luz é a do topo; o shader escurece)
+    const nrm = geo.getAttribute('normal') as THREE.BufferAttribute
+    wall.forEach((w, v) => w && nrm.setXYZ(v, 0, 1, 0))
     const uniforms: LotUniforms = {
       uReveal: { value: 0 },
       uType: { value: 0 },
       uStatus: { value: 0 },
       uBare: { value: new THREE.Color(C.terra) },
       uLawn: { value: new THREE.Color(C.gramado) },
+      uLift: { value: 0 },
     }
-    return { geo, mat: makeGroundMaterial(false, uniforms), uniforms, lotOf: Int32Array.from(lotOf), role: Uint8Array.from(role) }
+    const mat = makeGroundMaterial(false, uniforms)
+    const ghost = makeGhostMaterial(uniforms.uLift)
+    return { geo, mat, ghost, uniforms, lotOf: Int32Array.from(lotOf), role: Uint8Array.from(role) }
   }, [site])
 
   // narrativa: na entrada os lotes "acendem" de oeste para leste em gramado verde;
@@ -438,6 +547,7 @@ function Lotes({ site }: { site: SiteData }) {
     if (t0.current < 0) t0.current = clock.elapsedTime
     const f = scrollState.f
     const clamp = (v: number) => Math.min(Math.max(v, 0), 1)
+    ghost.uniforms.uTime.value = clock.elapsedTime
     uniforms.uReveal.value = REDUCED_MOTION ? 1 : clamp((clock.elapsedTime - t0.current - 0.6) / 2.4)
     uniforms.uType.value = clamp((f - (BAIRRO - 0.65)) / 0.5) * (1 - clamp((f - (BAIRRO + 0.2)) / 0.5))
     uniforms.uStatus.value = clamp((f - (ESCOLHA - 1) - 0.15) / 0.7)
@@ -465,13 +575,43 @@ function Lotes({ site }: { site: SiteData }) {
       }
       attr.needsUpdate = true
       fxAttr.needsUpdate = true
+      syncLift(s)
+    }
+
+    // quem levanta: com algum filtro (ou o destaque de tamanho) ativo, os lotes que
+    // passam; o lote com a casa aberta fica no chão (a casa não pode ficar enterrada)
+    const selAttr = geo.getAttribute('aSel') as THREE.BufferAttribute
+    const selArr = selAttr.array as Float32Array
+    let lastSig = ''
+    let tl: gsap.core.Timeline | null = null
+    const syncLift = (s: State) => {
+      const f = s.filters
+      // com uma casa aberta todos descem: a cena do lote fica limpa, sem placas em volta
+      const active =
+        !(s.focused && s.selected) &&
+        (!f.status.disponivel || !f.status.reservado || !f.status.vendido || f.area !== 'todos' || f.tipo !== 'todos' || s.highlightArea != null)
+      const up = LOTES.map((l) => active && matches(l, s) && (!s.highlightArea || l.area_m2 === s.highlightArea))
+      const sig = up.map((u) => (u ? 1 : 0)).join('')
+      if (sig === lastSig) return
+      lastSig = sig
+      const apply = () => {
+        for (let v = 0; v < lotOf.length; v++) selArr[v] = up[lotOf[v]] ? 1 : 0
+        selAttr.needsUpdate = true
+      }
+      tl?.kill()
+      tl = gsap.timeline()
+      // os que estavam no alto descem; troca o conjunto; os novos sobem com um pequeno quique
+      if (uniforms.uLift.value > 0.01) tl.to(uniforms.uLift, { value: 0, duration: 0.25, ease: 'power2.in' })
+      tl.call(apply)
+      if (active) tl.to(uniforms.uLift, { value: 1, duration: REDUCED_MOTION ? 0.2 : 0.75, ease: 'back.out(1.7)' })
     }
     paint()
     const unsub = subscribe(paint)
     return () => {
       unsub()
+      tl?.kill()
     }
-  }, [geo, lotOf, role])
+  }, [geo, lotOf, role, uniforms])
 
   useEffect(() => () => { geo.dispose(); mat.dispose() }, [geo, mat])
 
@@ -506,6 +646,8 @@ function Lotes({ site }: { site: SiteData }) {
   return (
     <>
       <mesh geometry={geo} material={mat} receiveShadow onPointerMove={onMove} onPointerOut={onOut} onClick={onClick} />
+      {/* a camada virtual não intercepta cliques: o lote de baixo continua clicável */}
+      <mesh geometry={geo} material={ghost} renderOrder={2} raycast={() => null} frustumCulled={false} />
       <LotBadges site={site} centers={centers} />
     </>
   )
