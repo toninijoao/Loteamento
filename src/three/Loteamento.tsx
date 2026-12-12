@@ -70,12 +70,12 @@ const LIFT = { altura: 6, espessura: 1.4, inclinacao: 0.08, dir: [0.35, 1] as [n
  * cada lote destacado pelo filtro (o lote de verdade continua no chão, visível por
  * baixo). Usa a mesma geometria dos lotes: topo + laterais, e descarta os não destacados.
  */
-function makeGhostMaterial(uLift: { value: number }) {
+function makeGhostMaterial(uLift: { value: number }, uHover: { value: number }) {
   const d = new THREE.Vector2(...LIFT.dir).normalize()
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { uLift, uTime: { value: 0 } },
+    uniforms: { uLift, uHover, uTime: { value: 0 } },
     // a cena usa profundidade logarítmica: sem estes trechos a placa some atrás do terreno
     vertexShader: /* glsl */ `
       #include <common>
@@ -84,7 +84,9 @@ function makeGhostMaterial(uLift: { value: number }) {
       attribute float aTop;
       attribute float aWall;
       attribute float aSel;
+      attribute float aHover;
       uniform float uLift;
+      uniform float uHover;
       varying float vWall;
       varying float vTop;
       varying float vOn;
@@ -93,11 +95,13 @@ function makeGhostMaterial(uLift: { value: number }) {
         vec3 p = position;
         float tiltD = dot(p.xz - aCenter, vec2(${d.x.toFixed(3)}, ${d.y.toFixed(3)}));
         float top = ${LIFT.altura.toFixed(2)} + ${LIFT.inclinacao.toFixed(3)} * tiltD;
+        // filtro (aSel·uLift) ou mouse em cima (aHover·uHover): vale o maior
+        float on = max(aSel * uLift, aHover * uHover);
         // a base da placa (laterais, aTop = 0) fica ESPESSURA abaixo do topo
-        p.y += uLift * (top - (1.0 - aTop) * aWall * ${LIFT.espessura.toFixed(2)});
+        p.y += on * (top - (1.0 - aTop) * aWall * ${LIFT.espessura.toFixed(2)});
         vWall = aWall;
         vTop = aTop;
-        vOn = aSel * uLift;
+        vOn = on;
         vLocal = p.xz - aCenter;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
         #include <logdepthbuf_vertex>
@@ -248,6 +252,8 @@ type LotUniforms = {
   uLawn: { value: THREE.Color }
   /** 0–1: quanto os lotes destacados pelo filtro estão levantados */
   uLift: { value: number }
+  /** 0–1: quanto o lote sob o mouse está levantado */
+  uHover: { value: number }
 }
 
 function makeGroundMaterial(transparent = false, lots?: LotUniforms) {
@@ -524,6 +530,7 @@ function Lotes({ site }: { site: SiteData }) {
     geo.setAttribute('aTop', new THREE.BufferAttribute(Float32Array.from(top), 1))
     geo.setAttribute('aWall', new THREE.BufferAttribute(Float32Array.from(wall), 1))
     geo.setAttribute('aSel', new THREE.BufferAttribute(new Float32Array(lotOf.length), 1))
+    geo.setAttribute('aHover', new THREE.BufferAttribute(new Float32Array(lotOf.length), 1))
     // as laterais têm área zero em repouso: normal para cima (a luz é a do topo; o shader escurece)
     const nrm = geo.getAttribute('normal') as THREE.BufferAttribute
     wall.forEach((w, v) => w && nrm.setXYZ(v, 0, 1, 0))
@@ -534,9 +541,10 @@ function Lotes({ site }: { site: SiteData }) {
       uBare: { value: new THREE.Color(C.terra) },
       uLawn: { value: new THREE.Color(C.gramado) },
       uLift: { value: 0 },
+      uHover: { value: 0 },
     }
     const mat = makeGroundMaterial(false, uniforms)
-    const ghost = makeGhostMaterial(uniforms.uLift)
+    const ghost = makeGhostMaterial(uniforms.uLift, uniforms.uHover)
     return { geo, mat, ghost, uniforms, lotOf: Int32Array.from(lotOf), role: Uint8Array.from(role) }
   }, [site])
 
@@ -576,6 +584,30 @@ function Lotes({ site }: { site: SiteData }) {
       attr.needsUpdate = true
       fxAttr.needsUpdate = true
       syncLift(s)
+      syncHover(s)
+    }
+
+    // mouse em cima de um lote: a camada virtual sobe só nele (antes do clique e do zoom)
+    const hovAttr = geo.getAttribute('aHover') as THREE.BufferAttribute
+    const hovArr = hovAttr.array as Float32Array
+    const idxOf = new Map(LOTES.map((l, i) => [l.id, i]))
+    let lastHover: string | null = null
+    let htl: gsap.core.Timeline | null = null
+    const syncHover = (s: State) => {
+      // no zoom de um lote (casa aberta) ou na vista daqui, nenhum lote levanta no hover
+      const id = s.hovered && !s.vista && !(s.focused && s.selected) ? s.hovered : null
+      if (id === lastHover) return
+      lastHover = id
+      const li = id ? idxOf.get(id) : undefined
+      htl?.kill()
+      htl = gsap.timeline()
+      // troca de lote: o anterior desce rápido, o novo sobe com quique
+      if (uniforms.uHover.value > 0.01) htl.to(uniforms.uHover, { value: 0, duration: 0.12, ease: 'power2.in' })
+      htl.call(() => {
+        for (let v = 0; v < lotOf.length; v++) hovArr[v] = li !== undefined && lotOf[v] === li ? 1 : 0
+        hovAttr.needsUpdate = true
+      })
+      if (li !== undefined) htl.to(uniforms.uHover, { value: 1, duration: REDUCED_MOTION ? 0.15 : 0.45, ease: 'back.out(2)' })
     }
 
     // quem levanta: com algum filtro (ou o destaque de tamanho) ativo, os lotes que
@@ -610,6 +642,7 @@ function Lotes({ site }: { site: SiteData }) {
     return () => {
       unsub()
       tl?.kill()
+      htl?.kill()
     }
   }, [geo, lotOf, role, uniforms])
 
