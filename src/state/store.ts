@@ -26,6 +26,8 @@ export type State = {
   hovered: string | null
   selected: string | null
   filters: Filters
+  /** destaque passageiro de um tamanho (hover nos cards de tamanho): os outros lotes apagam */
+  highlightArea: 160 | 250 | null
   /** status alterados no navegador (reservas feitas pelo formulário) */
   overrides: Record<string, Status>
 }
@@ -49,6 +51,7 @@ let state: State = {
   hovered: null,
   selected: null,
   filters: { status: { disponivel: true, reservado: true, vendido: true }, area: 'todos', tipo: 'todos' },
+  highlightArea: null,
   overrides: typeof window === 'undefined' ? {} : loadOverrides(),
 }
 
@@ -105,6 +108,9 @@ export const setFilters = (patch: Partial<Filters>) => {
   // um lote selecionado que saiu do filtro deixa de estar selecionado
   const sel = loteById(state.selected)
   set({ filters, selected: sel && matches(sel, { ...state, filters }) ? state.selected : null })
+}
+export const setHighlightArea = (a: State['highlightArea']) => {
+  if (state.highlightArea !== a) set({ highlightArea: a })
 }
 export const toggleStatus = (st: Status) =>
   setFilters({ status: { ...state.filters.status, [st]: !state.filters.status[st] } })

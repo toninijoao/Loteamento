@@ -87,6 +87,15 @@ function Filtros() {
       <h2>
         Escolha o seu <span className="hl">lote</span>
       </h2>
+      <ol className="passos">
+        <li>
+          Toque em um lote <strong>verde</strong> no mapa
+        </li>
+        <li>Veja a casa surgir e a vista para o rio</li>
+        <li>
+          Clique em <strong>Reservar este lote</strong> — é gratuito
+        </li>
+      </ol>
       <div className="chips" role="group" aria-label="Status">
         {STATUS_ORDER.map((st) => (
           <button key={st} type="button" className="chip" aria-pressed={filters.status[st]} onClick={() => toggleStatus(st)}>

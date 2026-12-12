@@ -5,6 +5,7 @@ import { scrollToSection } from '../lib/scroll'
 /** as seções da narrativa, na ordem da página (e dos planos de câmera) */
 export const CAPITULOS = [
   { id: 'inicio', label: 'Início' },
+  { id: 'tamanhos', label: 'Os lotes' },
   { id: 'bairro', label: 'O bairro' },
   { id: 'rio', label: 'O rio' },
   { id: 'sonhos', label: 'Três sonhos' },

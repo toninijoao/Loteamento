@@ -31,6 +31,7 @@ export const LOT_COLORS = {
 /** cores por tipo, como no mapa oficial de infraestrutura (seção "bairro") */
 const TYPE_COLORS = { residencial: '#1f9e8a', misto: '#f0a04b' } as const
 const ESCOLHA = CAPITULOS.findIndex((c) => c.id === 'escolha')
+const BAIRRO = CAPITULOS.findIndex((c) => c.id === 'bairro')
 
 const C = {
   asfalto: '#56595c',
@@ -371,6 +372,7 @@ function lotColor(i: number, role: number, s: State, out: THREE.Color) {
 function lotFx(i: number, role: number, s: State): [number, number] {
   const lote = LOTES[i]
   if (!matches(lote, s)) return [0, 1]
+  if (s.highlightArea && lote.area_m2 !== s.highlightArea) return [0, 0.75]
   if (s.selected === lote.id) return [role === ROLE.fill ? 0.45 : 1, 0]
   if (s.hovered === lote.id) return [0.3, 0]
   return [0, 0]
@@ -437,7 +439,7 @@ function Lotes({ site }: { site: SiteData }) {
     const f = scrollState.f
     const clamp = (v: number) => Math.min(Math.max(v, 0), 1)
     uniforms.uReveal.value = REDUCED_MOTION ? 1 : clamp((clock.elapsedTime - t0.current - 0.6) / 2.4)
-    uniforms.uType.value = clamp((f - 0.35) / 0.5) * (1 - clamp((f - 1.2) / 0.5))
+    uniforms.uType.value = clamp((f - (BAIRRO - 0.65)) / 0.5) * (1 - clamp((f - (BAIRRO + 0.2)) / 0.5))
     uniforms.uStatus.value = clamp((f - (ESCOLHA - 1) - 0.15) / 0.7)
   })
 

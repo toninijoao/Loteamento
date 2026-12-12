@@ -40,21 +40,38 @@ html, body { background: #9fb0a8; color: var(--brand-ink); font-family: var(--sa
   display: flex; align-items: center; justify-content: space-between;
   padding: 18px clamp(18px, 4vw, 48px);
 }
-.topbar__logo { height: 38px; width: auto; filter: drop-shadow(0 2px 10px rgba(0,0,0,.25)); }
+.topbar__logo { height: 38px; width: auto; filter: drop-shadow(0 2px 10px rgba(0,0,0,.25)); transition: opacity .4s; }
+/* no hero a logo grande já está na tela */
+.topbar--hero .topbar__logo { opacity: 0; }
 
 .panel { min-height: 100vh; display: flex; align-items: center; padding: 0 clamp(24px, 8vw, 128px); }
 .panel--hero { flex-direction: column; justify-content: center; align-items: flex-start; position: relative; }
-/* véu suave à esquerda: o título fica legível sobre o satélite sem caixa */
+/* véu à esquerda, como o escurecido da foto no site oficial: o texto fica legível sem caixa */
 .panel--hero::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(90deg, rgba(20, 16, 12, .5) 0%, rgba(20, 16, 12, .22) 34%, rgba(20, 16, 12, 0) 52%);
+  background: linear-gradient(90deg, rgba(14, 12, 9, .72) 0%, rgba(14, 12, 9, .5) 30%, rgba(14, 12, 9, .12) 50%, rgba(14, 12, 9, 0) 60%);
 }
 .panel--right { justify-content: flex-end; }
 .panel--center { justify-content: center; }
 .panel--bottom { align-items: flex-end; padding-bottom: clamp(32px, 7vh, 72px); }
 
 .copy { max-width: 460px; }
-.panel--hero .copy { max-width: min(560px, 40vw); color: var(--brand-paper); text-shadow: 0 1px 18px rgba(0, 0, 0, .3); }
+.panel--hero .copy { max-width: min(600px, 42vw); color: var(--brand-paper); text-shadow: 0 1px 18px rgba(0, 0, 0, .3); }
+
+/* ---------------------------------------------------------- hero */
+.hero__logo { width: min(400px, 30vw); height: auto; margin-bottom: 44px; filter: drop-shadow(0 4px 18px rgba(0, 0, 0, .35)); }
+.hero h1 { font-size: clamp(44px, 4.6vw, 74px); }
+.hero .lead { max-width: 520px; margin-top: 30px; }
+.selos { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px; }
+.selos li {
+  padding: 8px 16px; border-radius: 999px; font-size: 14px; font-weight: 600; text-shadow: none;
+  background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .45); backdrop-filter: blur(6px);
+}
+.hero__ctas { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 44px; }
+.btn.btn--lg { padding: 18px 32px; font-size: 17px; }
+.btn.btn--sun { background: var(--brand-sun); color: var(--brand-ink); box-shadow: 0 10px 30px rgba(240, 160, 75, .35); }
+.btn.btn--sun:hover { background: oklch(86% .16 82); }
+.hero .btn--ghost { color: #fff; text-shadow: none; }
 
 .glass {
   background: var(--vidro);
@@ -80,7 +97,9 @@ p { line-height: 1.65; }
 .scroll-hint {
   position: absolute; bottom: 32px; left: 50%; transform: translateX(-50%);
   color: var(--brand-paper); font-size: 12px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; opacity: .85;
+  transition: opacity .6s;
 }
+.scroll-hint--off { opacity: 0; }
 
 .legend { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; margin: 24px 0; font-size: 14px; font-weight: 500; }
 .legend li { display: flex; align-items: center; gap: 8px; }
@@ -111,6 +130,46 @@ p { line-height: 1.65; }
 .sonho p { font-size: 15px; line-height: 1.5; }
 .sonho__n { font-size: 12px; font-weight: 600; letter-spacing: .16em; color: var(--brand-green-dark); }
 
+/* ---------------------------------------------------------- dois tamanhos */
+#tamanhos { justify-content: center; position: relative; }
+#tamanhos::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(0deg, rgba(20, 16, 12, .55) 0%, rgba(20, 16, 12, .2) 34%, rgba(20, 16, 12, 0) 52%);
+}
+.tamanhos { max-width: 1180px; width: 100%; display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 16px; align-items: end; }
+.tamanhos__titulo { color: var(--brand-paper); text-shadow: 0 1px 18px rgba(0, 0, 0, .35); padding-bottom: 8px; }
+.tamanhos__titulo h2 { margin-bottom: 10px; }
+.tamanhos__titulo p { font-size: 16px; }
+.tamanho { padding: 24px 26px; display: grid; gap: 8px; transition: transform .25s, box-shadow .25s; cursor: default; }
+.tamanho:hover { transform: translateY(-4px); box-shadow: 0 26px 70px rgba(30, 20, 10, .28); }
+.tamanho__m2 { font-family: var(--display); font-size: 52px; line-height: .9; color: var(--brand-green-dark); }
+.tamanho__m2 small { font-family: var(--sans); font-size: 16px; font-weight: 600; margin-left: 4px; }
+.tamanho h3 { font-size: 18px; font-weight: 700; }
+.tamanho p { font-size: 15px; line-height: 1.5; }
+.tamanho .link { justify-self: start; font-weight: 600; text-decoration: none; margin-top: 4px; }
+.diferenciais {
+  grid-column: 1 / -1; list-style: none; padding: 18px 26px; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px;
+  background: color-mix(in oklch, var(--brand-ink) 70%, transparent); backdrop-filter: blur(12px); border-radius: 18px; color: var(--brand-paper);
+}
+.diferenciais li { display: grid; gap: 4px; font-size: 14px; line-height: 1.45; }
+.diferenciais strong { font-size: 15px; color: var(--brand-sun); }
+.diferenciais span { opacity: .85; }
+
+/* ---------------------------------------------------------- localização */
+.copy--wide { max-width: 560px; }
+.itens { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 20px; }
+.itens h4 { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+.itens p { font-size: 14px; line-height: 1.5; }
+.nota { margin-top: 16px; font-size: 12px; }
+
+/* ---------------------------------------------------------- como usar o mapa */
+.passos { padding: 0; margin: 4px 0 6px; list-style: none; counter-reset: passo; display: grid; gap: 8px; font-size: 14px; }
+.passos li { counter-increment: passo; display: flex; align-items: center; gap: 10px; }
+.passos li::before {
+  content: counter(passo); flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--brand-green); color: #fff; font-size: 12px; font-weight: 700;
+}
+
 /* ---------------------------------------------------------- índice das seções */
 .indice {
   position: fixed; right: clamp(14px, 2vw, 28px); top: 50%; transform: translateY(-50%); z-index: 5;
@@ -133,7 +192,12 @@ p { line-height: 1.65; }
   transition: opacity .6s;
 }
 
-.form { display: grid; gap: 12px; margin-top: 26px; }
+.form { display: grid; gap: 12px; margin-top: 22px; }
+.campo { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+.campo small { font-weight: 400; font-size: 12px; opacity: .65; }
+.form__privacidade { font-size: 12px; text-align: center; }
+.beneficios { list-style: none; padding: 0; margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; font-weight: 500; }
+.beneficios li::before { content: '✓'; color: var(--brand-green-dark); font-weight: 700; margin-right: 6px; }
 .form input {
   font: inherit; padding: 14px 16px; border-radius: 12px;
   border: 1px solid color-mix(in oklch, var(--brand-ink) 15%, transparent); background: rgba(255, 255, 255, .75);
@@ -207,14 +271,6 @@ p { line-height: 1.65; }
 .story--foco .copy, .story--foco .scroll-hint, .story--vista .lot-card { opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
 .story--foco .panel::before { opacity: 0; }
 
-/* convite do hero: o mapa é clicável em qualquer seção */
-.hint-3d {
-  display: inline-flex; align-items: center; gap: 10px; margin-top: 28px; padding: 9px 16px 9px 12px; border-radius: 999px;
-  font-size: 13px; font-weight: 600; letter-spacing: .02em; text-shadow: none;
-  background: rgba(20, 16, 12, .35); border: 1px solid rgba(255, 255, 255, .35); backdrop-filter: blur(8px);
-}
-.hint-3d i { width: 10px; height: 10px; border-radius: 50%; background: var(--brand-sun); box-shadow: 0 0 0 0 var(--brand-sun); animation: pulse 2s infinite; }
-@keyframes pulse { 70% { box-shadow: 0 0 0 10px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
 .vista-bar {
   position: fixed; left: 50%; bottom: clamp(20px, 5vh, 40px); transform: translateX(-50%);
   display: flex; align-items: center; gap: 24px; padding: 14px 14px 14px 26px; border-radius: 999px; z-index: 4;
@@ -268,6 +324,26 @@ p { line-height: 1.65; }
   .panel--hero { justify-content: flex-end; padding-bottom: 76px; }
   .panel--hero::before { background: linear-gradient(0deg, rgba(20, 16, 12, .62) 0%, rgba(20, 16, 12, .3) 34%, rgba(20, 16, 12, 0) 52%); }
   .panel--hero .copy { max-width: 100%; }
+  .hero__logo { width: 210px; margin-bottom: 22px; }
+  .hero .lead { margin-top: 18px; }
+  .hero h1 { font-size: clamp(36px, 10vw, 48px); }
+  .selos { gap: 6px; margin-top: 20px; }
+  .selos li { font-size: 12px; padding: 6px 10px; }
+  .hero__ctas { margin-top: 24px; gap: 10px; }
+  .hero__ctas .btn.btn { flex: 1; padding: 15px 14px; font-size: 15px; text-align: center; }
+  .tamanhos { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tamanhos__titulo { grid-column: 1 / -1; }
+  .tamanhos__titulo p { font-size: 14px; }
+  .tamanho { padding: 14px; gap: 4px; }
+  .tamanho__m2 { font-size: 36px; }
+  .tamanho h3 { display: none; }
+  .tamanho p { font-size: 12px !important; line-height: 1.4 !important; }
+  .tamanho .link { font-size: 12px; }
+  .diferenciais { display: none; }
+  .itens { grid-template-columns: 1fr; gap: 10px; margin-top: 12px; }
+  .itens p { font-size: 13px !important; }
+  .passos { display: none; }
+  .beneficios { display: none; }
   h1 { font-size: clamp(40px, 11.5vw, 56px); }
   h2 { font-size: 30px; margin-bottom: 12px; }
   .lead { margin-top: 16px; font-size: 15px; }
@@ -294,7 +370,6 @@ p { line-height: 1.65; }
   .seg__opt { font-size: 12px; padding: 7px 6px; }
   /* no celular o card do lote fica embaixo, no lugar do texto da seção */
   .lot-card { left: 16px; right: 16px; top: auto; bottom: 16px; margin: 0; width: auto; }
-  .hint-3d { margin-top: 16px; font-size: 12px; }
   .lot-card h3 { font-size: 34px; }
   .vista-bar { left: 16px; right: 16px; width: auto; transform: none; border-radius: 18px; gap: 12px; padding: 12px 12px 12px 18px; animation-name: vista-in-m; }
   .vista-bar .btn { padding: 12px 16px; white-space: nowrap; }

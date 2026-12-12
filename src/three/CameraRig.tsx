@@ -40,6 +40,8 @@ type Shot = {
 const LANDSCAPE: Shot[] = [
   // hero: o loteamento ocupa ~57% da largura, à direita do título; o rio aparece acima
   { section: 'inicio', az: -20, tilt: 34, box: [0.42, 0.99, 0.36, 0.7], fit: 'width' },
+  // os lotes: o loteamento inteiro visto do sul, com o rio ao fundo, acima dos cards de tamanho
+  { section: 'tamanhos', az: 12, tilt: 30, box: [0.05, 0.95, 0.06, 0.95], fit: 'contain', river: 'nearest', card: 'bottom' },
   // bairro: mudança de lado e de escala — do sudeste, mais perto, só as quadras do oeste e do centro
   { section: 'bairro', az: 42, tilt: 38, box: [0.04, 0.97, 0.05, 0.95], fit: 'contain', region: [-80, 470], card: 'bottom' },
   // rio & marina: o Paranapanema é o assunto — a câmera olha rio acima (do SSE para o NNO),
@@ -57,6 +59,7 @@ const LANDSCAPE: Shot[] = [
 // leste–oeste fica de pé e o rio no alto da tela
 const PORTRAIT: Shot[] = [
   { section: 'inicio', az: -75, tilt: 32, box: [0.06, 0.94, 0.08, 0.95], fit: 'contain', river: 'nearest', card: 'bottom' },
+  { section: 'tamanhos', az: -90, tilt: 30, box: [0.06, 0.94, 0.08, 0.95], fit: 'contain', card: 'bottom' },
   { section: 'bairro', az: 105, tilt: 38, box: [0.06, 0.94, 0.07, 0.95], fit: 'contain', region: [-80, 470], card: 'bottom' },
   { section: 'rio', az: 35, tilt: 36, box: [0.05, 0.95, 0.07, 0.95], fit: 'contain', region: [600, 800], river: 'all', card: 'bottom' },
   { section: 'sonhos', az: -110, tilt: 36, box: [0.06, 0.94, 0.08, 0.95], fit: 'contain', river: 'nearest', card: 'bottom' },

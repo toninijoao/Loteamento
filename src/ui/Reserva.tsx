@@ -21,7 +21,7 @@ export default function Reserva() {
   useStore((s) => s.overrides)
   const lote = loteById(selected)
   const livre = lote ? statusOf(lote) === 'disponivel' : false
-  const [phone, setPhone] = useState('')
+  const [phone, setPhone] = useState('(14) ')
   const [done, setDone] = useState<{ nome: string; lote: string | null } | null>(null)
   const [erro, setErro] = useState('')
 
@@ -42,11 +42,17 @@ export default function Reserva() {
   return (
     <section className="panel panel--left" id="reserva">
       <div className="glass copy" data-reveal>
-        <p className="eyebrow">Vagas limitadas • Sem custo para reservar</p>
+        <p className="eyebrow">Reserve agora</p>
         <h2>
           Garanta prioridade
           <br /> no seu <span className="hl">lote</span>
         </h2>
+        <p>Preencha seus dados e receba condições exclusivas antes do lançamento oficial. Reserva 100% gratuita e sem compromisso.</p>
+        <ul className="beneficios">
+          <li>Atendimento personalizado</li>
+          <li>Condições em primeira mão</li>
+          <li>Vagas limitadas</li>
+        </ul>
 
         {done ? (
           <div className="form-ok" role="status">
@@ -61,7 +67,7 @@ export default function Reserva() {
               className="btn btn--soft"
               onClick={() => {
                 setDone(null)
-                setPhone('')
+                setPhone('(14) ')
                 select(null)
                 scrollToSection('escolha')
               }}
@@ -88,21 +94,29 @@ export default function Reserva() {
                 </button>
               </p>
             )}
-            <input name="nome" placeholder="Nome" autoComplete="name" required />
-            <input
-              name="whatsapp"
-              placeholder="Celular / WhatsApp (14)"
-              inputMode="tel"
-              autoComplete="tel"
-              required
-              value={phone}
-              onChange={(e) => setPhone(formatPhone(e.target.value))}
-              aria-invalid={!!erro}
-            />
+            <label className="campo">
+              <span>Nome completo</span>
+              <input name="nome" placeholder="Seu nome" autoComplete="name" required />
+            </label>
+            <label className="campo">
+              <span>Celular / WhatsApp</span>
+              <input
+                name="whatsapp"
+                placeholder="(14) 99999-9999"
+                inputMode="tel"
+                autoComplete="tel"
+                required
+                value={phone}
+                onChange={(e) => setPhone(formatPhone(e.target.value))}
+                aria-invalid={!!erro}
+              />
+              <small>DDD 14 já preenchido. Digite os 9 dígitos do seu celular.</small>
+            </label>
             {erro && <p className="form__erro">{erro}</p>}
-            <button className="btn" type="submit">
-              {lote && livre ? 'Reservar este lote' : 'Reserve agora'}
+            <button className="btn btn--sun btn--lg" type="submit">
+              {lote && livre ? 'Reservar este lote' : 'Quero reservar sem custo'}
             </button>
+            <p className="muted form__privacidade">Um consultor entrará em contato. Seus dados estão seguros e não serão compartilhados.</p>
           </form>
         )}
       </div>
