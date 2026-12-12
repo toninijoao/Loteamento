@@ -10,7 +10,8 @@
     "fetch:terrain": "node --env-file=.env scripts/fetch-mapbox.mjs",
     "fetch:ref": "node scripts/fetch-ref.mjs",
     "bake:env": "node scripts/bake-environment.mjs",
-    "digitize": "node scripts/digitize-lotes.mjs"
+    "digitize": "node scripts/digitize-lotes.mjs",
+    "optimize:assets": "node scripts/optimize-assets.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

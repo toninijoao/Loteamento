@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import Lenis from 'lenis'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { REDUCED_MOTION } from './quality'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -28,7 +29,7 @@ export function scrollToSection(id: string) {
 /** Lenis dirigido pelo ticker do GSAP, para o ScrollTrigger e o scroll suave andarem juntos. */
 export function useSmoothScroll() {
   useEffect(() => {
-    const lenis = new Lenis({ lerp: 0.08, smoothWheel: true })
+    const lenis = new Lenis({ lerp: 0.08, smoothWheel: !REDUCED_MOTION })
     lenisRef = lenis
     lenis.on('scroll', ScrollTrigger.update)
     const tick = (time: number) => lenis.raf(time * 1000)

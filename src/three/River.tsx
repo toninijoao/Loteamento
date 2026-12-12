@@ -4,6 +4,7 @@ import { useFrame, useLoader } from '@react-three/fiber'
 import { Water } from 'three/examples/jsm/objects/Water.js'
 import type { WaterBody, WorldData } from './world/loadWorld'
 import { FADE, SUN_COLOR, SUN_DIR } from './env'
+import { QUALITY } from '../lib/quality'
 
 /**
  * Rio Paranapanema: um plano de água (Water do three/examples, com espelho
@@ -62,8 +63,8 @@ export default function River({ world }: { world: WorldData }) {
       const w = x1 - x0 + pad * 2
       const d = z1 - z0 + pad * 2
       const water = new Water(new THREE.PlaneGeometry(w, d), {
-        textureWidth: 512,
-        textureHeight: 512,
+        textureWidth: QUALITY.waterRes,
+        textureHeight: QUALITY.waterRes,
         waterNormals: normals,
         sunDirection: SUN_DIR.clone(),
         sunColor: new THREE.Color(SUN_COLOR),

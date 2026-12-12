@@ -14,7 +14,11 @@
     "file": "satellite.jpg",
     "width": 5464,
     "height": 5464,
-    "source": "Mapbox Static Images"
+    "source": "Mapbox Static Images",
+    "variants": {
+      "4k": "satellite-4k.jpg",
+      "2k": "satellite-2k.jpg"
+    }
   },
   "elevation": {
     "file": "elevation-carved.bin",

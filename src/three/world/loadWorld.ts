@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { FADE, FOG_COLOR } from '../env'
+import { QUALITY } from '../../lib/quality'
 
 /** Formato de public/terrain/meta.json (scripts/fetch-mapbox.mjs + scripts/bake-environment.mjs). */
 export type WaterBody = { id: number; levelMeters: number; areaM2: number; bbox: [number, number, number, number] }
@@ -7,7 +8,7 @@ export type TerrainMeta = {
   center: { lat: number; lng: number }
   sizeMeters: number
   bbox: { west: number; south: number; east: number; north: number }
-  satellite: { file: string; width: number; height: number; source: string }
+  satellite: { file: string; width: number; height: number; source: string; variants?: Partial<Record<'4k' | '2k', string>> }
   elevation: { file: string; grid: number; minMeters: number; maxMeters: number; source: string }
   water?: { mask: string; size: number; bodies: WaterBody[] }
   attribution: string
@@ -55,7 +56,8 @@ export async function loadWorld(maxAnisotropy: number): Promise<WorldData> {
 
   const [elevBuf, satellite, waterMask] = await Promise.all([
     fetch(`/terrain/${meta.elevation.file}`).then((r) => r.arrayBuffer()),
-    loader.loadAsync(`/terrain/${meta.satellite.file}`),
+    // versão leve gerada por `npm run optimize:assets`; sem ela, o original
+    loader.loadAsync(`/terrain/${meta.satellite.variants?.[QUALITY.satellite] ?? meta.satellite.file}`),
     meta.water ? loader.loadAsync(`/terrain/${meta.water.mask}`) : Promise.resolve(null),
   ])
   satellite.colorSpace = THREE.SRGBColorSpace

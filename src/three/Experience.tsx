@@ -1,21 +1,24 @@
+import { useState } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { Sky } from '@react-three/drei'
+import { PerformanceMonitor, Sky } from '@react-three/drei'
 import World from './World'
 import CameraRig from './CameraRig'
 import type { TerrainMeta } from './world/loadWorld'
 import Post from './Post'
 import { FOG_COLOR, FOG_FAR, FOG_NEAR, SUN_COLOR, SUN_DIR } from './env'
+import { QUALITY } from '../lib/quality'
 
 const SUN_POS = SUN_DIR.clone().multiplyScalar(2500)
 
-/** celular / tela pequena: sem pós-processamento (briefing, §7) */
-const LITE = typeof window !== 'undefined' && window.matchMedia('(max-width: 720px), (pointer: coarse)').matches
-
 export default function Experience({ onMeta }: { onMeta?: (m: TerrainMeta) => void }) {
+  // começa no perfil do aparelho (lib/quality); se o FPS cair durante a visita,
+  // baixa a resolução de render e, persistindo, desliga o pós-processamento
+  const [dpr, setDpr] = useState(QUALITY.dpr[1])
+  const [post, setPost] = useState(QUALITY.post)
   return (
     <Canvas
-      shadows
-      dpr={[1, 1.75]}
+      shadows="percentage"
+      dpr={dpr}
       camera={{ fov: 36, near: 1, far: 30000, position: [200, 1500, 800] }}
       gl={{ antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: true }}
       onCreated={(state) => {
@@ -23,6 +26,16 @@ export default function Experience({ onMeta }: { onMeta?: (m: TerrainMeta) => vo
         if (import.meta.env.DEV) (window as unknown as { __r3f: unknown }).__r3f = state
       }}
     >
+      <PerformanceMonitor
+        bounds={(refresh) => (refresh > 90 ? [50, 90] : [40, 58])}
+        flipflops={3}
+        onDecline={() => setDpr((d) => Math.max(QUALITY.dpr[0], +(d - 0.25).toFixed(2)))}
+        onIncline={() => setDpr((d) => Math.min(QUALITY.dpr[1], +(d + 0.25).toFixed(2)))}
+        onFallback={() => {
+          setDpr(QUALITY.dpr[0])
+          setPost(false)
+        }}
+      />
       <color attach="background" args={[FOG_COLOR]} />
       <fog attach="fog" args={[FOG_COLOR, FOG_NEAR, FOG_FAR]} />
       <Sky
@@ -39,7 +52,7 @@ export default function Experience({ onMeta }: { onMeta?: (m: TerrainMeta) => vo
         intensity={3.1}
         color={SUN_COLOR}
         castShadow
-        shadow-mapSize={[4096, 4096]}
+        shadow-mapSize={[QUALITY.shadowMap, QUALITY.shadowMap]}
         shadow-bias={-0.0004}
         shadow-normalBias={1.2}
         shadow-camera-left={-1300}
@@ -51,7 +64,7 @@ export default function Experience({ onMeta }: { onMeta?: (m: TerrainMeta) => vo
       />
       <World onMeta={onMeta} />
       <CameraRig />
-      {!LITE && <Post />}
+      {post && <Post />}
     </Canvas>
   )
 }
