@@ -16,8 +16,11 @@ export type Filters = {
 }
 
 export type State = {
-  /** o mapa só responde ao mouse com a seção "Escolha o seu lote" na tela */
-  mapActive: boolean
+  /**
+   * lote em foco: a câmera voa até ele e o card aparece. Vale em qualquer seção;
+   * rolar a página solta o foco (a casa e a seleção continuam, para a reserva).
+   */
+  focused: boolean
   /** câmera na altura dos olhos, no lote escolhido, olhando para o rio */
   vista: boolean
   hovered: string | null
@@ -41,7 +44,7 @@ function loadOverrides(): Record<string, Status> {
 }
 
 let state: State = {
-  mapActive: false,
+  focused: false,
   vista: false,
   hovered: null,
   selected: null,
@@ -84,17 +87,18 @@ export const loteById = (id: string | null) => (id == null ? null : LOTES[LOTE_I
 
 // ---------------------------------------------------------------- ações
 
-export const setMapActive = (on: boolean) => {
-  if (state.mapActive !== on) set(on ? { mapActive: true } : { mapActive: false, hovered: null, vista: false })
+/** solta o foco do lote (a câmera volta ao roteiro do scroll); a seleção continua */
+export const unfocus = () => {
+  if (state.focused) set({ focused: false, vista: false })
 }
 export const setHovered = (id: string | null) => {
   if (state.hovered !== id) set({ hovered: id })
 }
 export const select = (id: string | null) => {
-  if (state.selected !== id) set({ selected: id, vista: false })
+  if (state.selected !== id || state.focused !== (id != null)) set({ selected: id, focused: id != null, vista: false })
 }
 export const setVista = (on: boolean) => {
-  if (state.vista !== on && (!on || state.selected)) set({ vista: on, hovered: null })
+  if (state.vista !== on && (!on || (state.selected && state.focused))) set({ vista: on, hovered: null })
 }
 export const setFilters = (patch: Partial<Filters>) => {
   const filters = { ...state.filters, ...patch }
@@ -118,3 +122,6 @@ export function reserve(id: string): boolean {
   set({ overrides })
   return true
 }
+
+// só em dev: permite selecionar lotes pelo console / Playwright
+if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __select: typeof select }).__select = select

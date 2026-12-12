@@ -1,6 +1,33 @@
-import Escolha from './Escolha'
+import { useEffect } from 'react'
+import Escolha, { LoteCard, VistaBar } from './Escolha'
 import Reserva from './Reserva'
 import Indice from './Indice'
+import { getState, subscribe, unfocus, useStore } from '../state/store'
+
+/**
+ * O lote em foco vale para a seção onde foi clicado: rolar mais de ~1/3 de tela
+ * solta o foco e a câmera volta ao roteiro (a seleção e a casa continuam).
+ */
+function useReleaseFocusOnScroll() {
+  useEffect(() => {
+    let y0 = 0
+    let was = false
+    const onState = () => {
+      const f = getState().focused
+      if (f && !was) y0 = window.scrollY
+      was = f
+    }
+    const onScroll = () => {
+      if (getState().focused && Math.abs(window.scrollY - y0) > window.innerHeight * 0.35) unfocus()
+    }
+    const unsub = subscribe(onState)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      unsub()
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [])
+}
 
 /**
  * Narrativa da página: hero → descida (as quadras acendem) → rio → três tipos de
@@ -8,8 +35,11 @@ import Indice from './Indice'
  * câmera em three/CameraRig.tsx (mesma ordem, pelo id).
  */
 export default function Sections({ attribution }: { attribution: string }) {
+  useReleaseFocusOnScroll()
+  const foco = useStore((s) => s.focused && s.selected != null)
+  const vista = useStore((s) => s.vista)
   return (
-    <main className="story">
+    <main className={`story${foco ? ' story--foco' : ''}${vista ? ' story--vista' : ''}`}>
       <header className="topbar">
         <img src="/ref/logo-beira-rio-horizontal.png" alt="Loteamento Alto Beira Rio" className="topbar__logo" />
         <a href="#reserva" className="btn btn--ghost">Reserve agora</a>
@@ -26,6 +56,9 @@ export default function Sections({ attribution }: { attribution: string }) {
             morar ou <span className="hl">Investir</span>
           </h1>
           <p className="lead">Um novo horizonte em Piraju/SP, às margens do Rio Paranapanema.</p>
+          <p className="hint-3d">
+            <i aria-hidden /> Clique em qualquer lote do mapa e veja a casa surgir em 3D
+          </p>
         </div>
         <span className="scroll-hint">Role para descer</span>
       </section>
@@ -83,6 +116,10 @@ export default function Sections({ attribution }: { attribution: string }) {
 
       <Reserva />
 
+      {/* card do lote e barra da vista: sobre a cena, em qualquer seção */}
+      <LoteCard />
+      <VistaBar />
+
       <footer className="footer">
         <div className="footer__brand">
           <img src="/ref/logo-belluci.png" alt="Belluci Imobiliária e Arquitetura" />
@@ -92,6 +129,11 @@ export default function Sections({ attribution }: { attribution: string }) {
           Imagens meramente ilustrativas. Comercialização por corretores devidamente habilitados.
           <br />
           <span className="muted">Mapa: {attribution}</span>
+          <br />
+          <span className="muted">
+            Modelos 3D (CC BY 4.0, Sketchfab): “Modern Home”, de Ciolan-T. Sebastian; “Minimalist House Scene Architecture
+            Design”, de andikapratamaw.
+          </span>
         </p>
       </footer>
     </main>

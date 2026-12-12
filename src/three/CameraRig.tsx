@@ -4,7 +4,7 @@ import gsap from 'gsap'
 import { useFrame } from '@react-three/fiber'
 import { scrollState } from '../lib/scroll'
 import { getState, loteById, subscribe } from '../state/store'
-import { HOUSE_HEIGHT } from './Casa'
+import { houseHeight } from './Casa'
 import { RIVER_POINTS, SITE, SITE_FRAME } from './env'
 
 /**
@@ -38,8 +38,8 @@ type Shot = {
 }
 
 const LANDSCAPE: Shot[] = [
-  // hero: o loteamento ocupa ~52% da largura, à direita do título; o rio aparece acima
-  { section: 'inicio', az: -20, tilt: 32, box: [0.45, 0.97, 0.42, 0.66], fit: 'width' },
+  // hero: o loteamento ocupa ~57% da largura, à direita do título; o rio aparece acima
+  { section: 'inicio', az: -20, tilt: 34, box: [0.42, 0.99, 0.36, 0.7], fit: 'width' },
   // bairro: mudança de lado e de escala — do sudeste, mais perto, só as quadras do oeste e do centro
   { section: 'bairro', az: 42, tilt: 38, box: [0.04, 0.97, 0.05, 0.95], fit: 'contain', region: [-80, 470], card: 'bottom' },
   // rio & marina: o Paranapanema é o assunto — a câmera olha rio acima (do SSE para o NNO),
@@ -174,8 +174,22 @@ function framePoints(shot: Shot): THREE.Vector3[] {
 }
 
 /**
- * Voo até o lote escolhido: a câmera vem pela rua, um pouco de lado, para ver a
- * fachada e o volume da casa; o lote fica na maior área livre ao lado dos cards.
+ * Área livre da tela ao lado do card do lote (fixo: à direita na paisagem,
+ * embaixo no retrato). offsetLeft/offsetTop ignoram a animação de entrada.
+ */
+function freeBox(portrait: boolean): Shot['box'] {
+  const card = document.querySelector<HTMLElement>('.lot-card')
+  if (portrait) {
+    const top = card ? card.offsetTop / window.innerHeight - 0.03 : 0.95
+    return [0.08, 0.92, 0.1, Math.max(0.35, Math.min(0.95, top))]
+  }
+  const left = card ? card.offsetLeft / window.innerWidth - 0.03 : 0.97
+  return [0.04, Math.max(0.4, Math.min(0.97, left)), 0.12, 0.92]
+}
+
+/**
+ * Voo até o lote escolhido (de qualquer seção): a câmera vem pela rua, um pouco
+ * de lado, para ver a fachada e o volume da casa, na área livre ao lado do card.
  */
 function focusPose(id: string, fov: number, aspect: number): Pose | null {
   const fr = SITE_FRAME.lots.get(id)
@@ -185,14 +199,9 @@ function focusPose(id: string, fov: number, aspect: number): Pose | null {
   const y = SITE_FRAME.groundY(cx, cz)
   const r = Math.max(fr.width, fr.depth) / 2 + 1
   const pts = [-1, 1].flatMap((sx) => [-1, 1].map((sz) => new THREE.Vector3(cx + sx * r, y, cz + sz * r)))
-  pts.push(new THREE.Vector3(cx, y + HOUSE_HEIGHT[lote.modelo_casa] + 2, cz))
+  pts.push(new THREE.Vector3(cx, y + houseHeight(lote) + 2, cz))
   const az = (Math.atan2(-fr.inward[0], -fr.inward[1]) / DEG) + 28
-  const portrait = aspect < 0.85
-  const shot: Shot = {
-    section: 'escolha', az, tilt: 54, fit: 'contain',
-    box: portrait ? [0.08, 0.92, 0.1, 0.95] : [0.04, 0.97, 0.1, 0.95],
-    card: portrait ? 'bottom' : 'auto', cards: '.copy, .lot-card',
-  }
+  const shot: Shot = { section: 'escolha', az, tilt: 54, fit: 'contain', box: freeBox(aspect < 0.85) }
   return solve(shot, pts, fov, aspect, r * 4)
 }
 
@@ -207,7 +216,7 @@ function vistaPose(id: string) {
   if (!fr || !lote) return null
   const [cx, cz] = fr.center
   const y = SITE_FRAME.groundY(cx, cz)
-  const eye = new THREE.Vector3(cx, y + Math.max(15, HOUSE_HEIGHT[lote.modelo_casa] + 8), cz)
+  const eye = new THREE.Vector3(cx, y + Math.max(15, houseHeight(lote) + 8), cz)
   const [rx, rz, dy] = RIVER_POINTS.reduce((a, b) => (Math.hypot(b[0] - cx, b[1] - cz) < Math.hypot(a[0] - cx, a[1] - cz) ? b : a))
   // mira um pouco acima da água: o horizonte e o céu entram no quadro
   return { eye, look: new THREE.Vector3(rx, y + dy * 0.35, rz) }
@@ -230,7 +239,7 @@ export default function CameraRig() {
     let last = { focus: false, vista: false }
     const sync = () => {
       const s = getState()
-      const next = { focus: s.mapActive && s.selected != null, vista: s.vista && s.selected != null }
+      const next = { focus: s.focused && s.selected != null, vista: s.vista && s.selected != null }
       if (next.focus !== last.focus) gsap.to(w.current, { focus: next.focus ? 1 : 0, duration: 1.8, ease: 'power2.inOut', overwrite: 'auto' })
       if (next.vista !== last.vista) gsap.to(w.current, { vista: next.vista ? 1 : 0, duration: 2.2, ease: 'power2.inOut', overwrite: 'auto' })
       last = next
@@ -277,7 +286,8 @@ export default function CameraRig() {
 
     // lote escolhido: o enquadramento depende do lote, da janela e de onde estão os cards
     const sel = getState().selected
-    const fkey = `${key}|${sel}|${document.querySelector('.lot-card') ? 1 : 0}`
+    const card = document.querySelector<HTMLElement>('.lot-card')
+    const fkey = `${key}|${sel}|${card ? `${card.offsetLeft},${card.offsetTop}` : 0}`
     if (sel && focus.current.key !== fkey) {
       focus.current = { key: fkey, pose: focusPose(sel, BASE_FOV, aspect), vista: vistaPose(sel) }
       if (import.meta.env.DEV) (window as unknown as { __focus: unknown }).__focus = { ...focus.current, frame: SITE_FRAME.lots.get(sel), site: SITE.toArray() }

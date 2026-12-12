@@ -63,7 +63,7 @@ export default function Post() {
     let last = ''
     const sync = () => {
       const s = getState()
-      const mode = s.selected && s.vista ? 'vista' : s.selected && s.mapActive ? 'lote' : 'mapa'
+      const mode = s.selected && s.vista ? 'vista' : s.selected && s.focused ? 'lote' : 'mapa'
       if (mode === last || !tilt.current) return
       last = mode
       gsap.to(tilt.current, { focusArea: FOCUS_AREA[mode], duration: 1.6, ease: 'power2.inOut', overwrite: 'auto' })

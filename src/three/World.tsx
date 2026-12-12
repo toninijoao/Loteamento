@@ -31,6 +31,7 @@ export default function World({ onMeta }: { onMeta?: (m: TerrainMeta) => void })
         SITE_FRAME.lots = frames
         SITE_FRAME.groundY = site.groundY
         SITE_FRAME.version++
+        if (import.meta.env.DEV) (window as unknown as { __site: unknown }).__site = { SITE_FRAME, site }
         setData({ world, site, frames })
         onMeta?.(world.meta)
       })
@@ -64,7 +65,7 @@ export default function World({ onMeta }: { onMeta?: (m: TerrainMeta) => void })
   const { world, site, frames } = data
   return (
     <>
-      <Terrain world={world} />
+      <Terrain world={world} focus={site.outline} />
       <Loteamento site={site} />
       <Casa site={site} frames={frames} />
       <Lugares />

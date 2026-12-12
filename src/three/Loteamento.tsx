@@ -1,8 +1,10 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Html } from '@react-three/drei'
-import { useFrame, type ThreeEvent } from '@react-three/fiber'
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { scrollState } from '../lib/scroll'
+import { LITE, REDUCED_MOTION } from '../lib/quality'
+import { useModel } from './models'
 import { CAPITULOS } from '../ui/Indice'
 import { LOTES, STATUS_LABEL } from '../data/loteamento'
 import { getState, matches, select, setHovered, statusOf, subscribe, useStore, type State } from '../state/store'
@@ -31,12 +33,18 @@ const TYPE_COLORS = { residencial: '#1f9e8a', misto: '#f0a04b' } as const
 const ESCOLHA = CAPITULOS.findIndex((c) => c.id === 'escolha')
 
 const C = {
-  asfalto: '#3f4043',
-  calcada: '#cfc9bd',
-  divisa: '#6d5f4b',
-  verde: BRAND_HEX.greenDark,
+  asfalto: '#56595c',
+  calcada: '#e6e2d8',
+  /** linha de divisa entre os lotes: branca, como nas imagens de lançamento */
+  divisa: '#f2f1ea',
+  verde: '#3f8a2e',
   institucional: '#b89a52',
   borda: '#7a6850',
+  /** gramado dos lotes, verde vivo: é o que faz o loteamento saltar do satélite */
+  gramado: '#62c23a',
+  /** terra nua, antes de os lotes "acenderem" na entrada */
+  terra: '#8a6c4a',
+  muro: '#ece8de',
 }
 
 /** altura de cada camada sobre o plano do chão (m) */
@@ -145,21 +153,35 @@ const NOISE_GLSL = /* glsl */ `
 `
 
 /** uniforms da narrativa dos lotes (ver Lotes) */
-type LotUniforms = { uReveal: { value: number }; uStatus: { value: number }; uBare: { value: THREE.Color } }
+type LotUniforms = {
+  uReveal: { value: number }
+  uType: { value: number }
+  uStatus: { value: number }
+  uBare: { value: THREE.Color }
+  uLawn: { value: THREE.Color }
+}
 
 function makeGroundMaterial(transparent = false, lots?: LotUniforms) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, transparent, depthWrite: !transparent })
   // lotes: a cor do vértice é a do status; o shader mistura com a cor por tipo e
   // com a terra nua, conforme a narrativa (uReveal / uStatus)
-  const LOT_V = lots ? 'attribute vec3 aTypeColor;\nattribute float aLotX;\nvarying vec3 vTypeColor;\nvarying float vLotX;\n' : ''
-  const LOT_VM = lots ? 'vTypeColor = aTypeColor;\nvLotX = aLotX;\n' : ''
-  const LOT_F = lots ? 'uniform float uReveal;\nuniform float uStatus;\nuniform vec3 uBare;\nvarying vec3 vTypeColor;\nvarying float vLotX;\n' : ''
+  const LOT_V = lots
+    ? 'attribute vec3 aTypeColor;\nattribute float aLotX;\nattribute vec2 aFx;\nvarying vec3 vTypeColor;\nvarying float vLotX;\nvarying vec2 vFx;\n'
+    : ''
+  const LOT_VM = lots ? 'vTypeColor = aTypeColor;\nvLotX = aLotX;\nvFx = aFx;\n' : ''
+  const LOT_F = lots
+    ? 'uniform float uReveal;\nuniform float uType;\nuniform float uStatus;\nuniform vec3 uBare;\nuniform vec3 uLawn;\nvarying vec3 vTypeColor;\nvarying float vLotX;\nvarying vec2 vFx;\n'
+    : ''
   const LOT_FM = lots
     ? /* glsl */ `
-        vec3 typed = mix(vTypeColor, diffuseColor.rgb, uStatus);
-        // varredura de oeste para leste: cada lote acende quando a frente passa por ele
+        // gramado por padrão; cor por tipo na seção do bairro; cor do status na escolha
+        vec3 col = mix(mix(uLawn, vTypeColor, uType), diffuseColor.rgb, uStatus);
+        // entrada: varredura de oeste para leste, cada lote acende quando a frente passa
         float lit = smoothstep(vLotX - 0.05, vLotX + 0.03, uReveal * 1.12 - 0.04);
-        diffuseColor.rgb = mix(uBare, typed, lit);
+        col = mix(uBare, col, lit);
+        col = mix(col, vec3(0.36, 0.32, 0.26), vFx.y * 0.9); // fora do filtro
+        col = mix(col, vec3(1.0, 0.98, 0.9), vFx.x);          // hover / selecionado
+        diffuseColor.rgb = col;
       `
     : ''
   // o three reaproveita o programa entre materiais com o mesmo onBeforeCompile (pelo texto da função): uma chave por variante
@@ -182,10 +204,11 @@ function makeGroundMaterial(transparent = false, lots?: LotUniforms) {
           diffuseColor.rgb *= 0.9 + 0.16 * grain + 0.12 * (blot - 0.5);
         } else if (vTex > 2.5) {
           // lote: a cor do status sobre terra/grama — reconhecível do alto, sem cara de adesivo
-          vec3 grass = vec3(0.16, 0.22, 0.07), soil = vec3(0.30, 0.19, 0.10);
-          vec3 natural = mix(soil, grass, smoothstep(0.35, 0.65, blot));
-          diffuseColor.rgb = mix(diffuseColor.rgb, natural, 0.32);
-          diffuseColor.rgb *= 0.86 + 0.26 * blot + 0.1 * (grain - 0.5);
+          // grama aparada: variação leve de tom e listras de corte, sem apagar a cor
+          vec3 grass = vec3(0.16, 0.22, 0.07);
+          diffuseColor.rgb = mix(diffuseColor.rgb, grass, 0.1);
+          float mow = step(0.5, fract(dot(vWXZ, vec2(0.6, 0.8)) * 0.4));
+          diffuseColor.rgb *= 0.9 + 0.16 * blot + 0.06 * (grain - 0.5) + 0.04 * mow;
         } else if (vTex > 1.5) {
           // terra/grama: variação de tom, manchas de terra exposta e grão
           float fine = lb_noise(vWXZ * 0.45);
@@ -198,11 +221,13 @@ function makeGroundMaterial(transparent = false, lots?: LotUniforms) {
   return m
 }
 
-/** árvores espalhadas nas áreas verdes (determinístico) */
+type Tree = { x: number; z: number; r: number; h: number; tone: number; trunk: number }
+
+/** árvores espalhadas nas áreas verdes e enfileiradas nas calçadas (determinístico) */
 function scatterTrees(site: SiteData) {
   let seed = 4242
   const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
-  const trees: { x: number; z: number; r: number; h: number; tone: number }[] = []
+  const trees: Tree[] = []
   const SPACING = 7.5
   for (const a of site.areas) {
     if (a.tipo !== 'verde') continue
@@ -214,29 +239,114 @@ function scatterTrees(site: SiteData) {
         const pz = z + (rand() - 0.5) * SPACING * 0.9
         const keep = rand()
         if (keep < 0.3 || !pointInPoly(px, pz, inner)) continue
-        trees.push({ x: px, z: pz, r: 2.2 + rand() * 2.2, h: 0.7 + rand() * 0.5, tone: rand() })
+        trees.push({ x: px, z: pz, r: 2.2 + rand() * 2.2, h: 0.7 + rand() * 0.5, tone: rand(), trunk: 0 })
       }
+  }
+  // arborização viária: uma árvore a cada ~12 m na calçada de cada quadra
+  const STEP = 12
+  const blocked = site.areas.map((a) => a.poly)
+  for (const q of site.quadras) {
+    const ring = offsetPoly(q.poly, CALCADA * 0.5)
+    for (let k = 0; k < ring.length; k++) {
+      const [ax, az] = ring[k], [bx, bz] = ring[(k + 1) % ring.length]
+      const len = Math.hypot(bx - ax, bz - az)
+      if (len < 10) continue
+      const n = Math.max(1, Math.floor((len - 6) / STEP))
+      for (let t = 0; t <= n; t++) {
+        const u = (3 + ((len - 6) * t) / n) / len
+        const x = ax + (bx - ax) * u, z = az + (bz - az) * u
+        if (!pointInPoly(x, z, site.outline) || blocked.some((p) => pointInPoly(x, z, p))) continue
+        trees.push({ x, z, r: 1.5 + rand() * 0.6, h: 1, tone: rand(), trunk: 2.1 })
+      }
+    }
   }
   return trees
 }
 
-const TREE_TONES = ['#3c5a2a', '#4a6b31', BRAND_HEX.greenDark, '#5b7a3a', '#35502a']
+/** no celular, uma árvore a cada duas (a árvore realista tem ~6 mil triângulos) */
+const TREE_STRIDE = LITE ? 2 : 1
 
+/**
+ * Todas as árvores são a árvore realista do modelo .glb (models.ts), num
+ * InstancedMesh por material: ~580 árvores em 2 draw calls. Cada uma tem a altura
+ * sorteada em scatterTrees (calçada ~6 m, áreas verdes 4–12 m) e um giro próprio.
+ */
 function Trees({ site }: { site: SiteData }) {
-  const mesh = useMemo(() => {
-    const trees = scatterTrees(site)
-    const geo = new THREE.IcosahedronGeometry(1, 1)
-    const mat = new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true })
-    const im = new THREE.InstancedMesh(geo, mat, trees.length)
+  const gl = useThree((s) => s.gl)
+  const model = useModel('arvore')
+  const meshes = useMemo(() => {
+    if (!model) return []
+    const trees = scatterTrees(site).filter((_, i) => i % TREE_STRIDE === 0)
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3()
-    const col = new THREE.Color()
-    trees.forEach((t, i) => {
-      const r = t.r
-      p.set(t.x, site.groundY(t.x, t.z) + LAYER.area + r * t.h * 1.1, t.z)
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.tone * Math.PI * 2)
-      s.set(r, r * t.h * 1.1, r)
-      im.setMatrixAt(i, m.compose(p, q, s))
-      im.setColorAt(i, col.set(TREE_TONES[Math.floor(t.tone * TREE_TONES.length)]))
+    const up = new THREE.Vector3(0, 1, 0)
+    const mats = trees.map((t) => {
+      const h = t.trunk + 2 * t.r * t.h * 1.1
+      const k = h / model.size.y
+      const w = k * (0.9 + 0.25 * t.tone)
+      p.set(t.x, site.groundY(t.x, t.z) + (t.trunk > 0 ? LAYER.calcada : LAYER.area), t.z)
+      q.setFromAxisAngle(up, t.tone * Math.PI * 2)
+      return m.compose(p, q, s.set(w, k, w)).clone()
+    })
+    return model.parts.map(({ geometry, material }) => {
+      const im = new THREE.InstancedMesh(geometry, material, mats.length)
+      mats.forEach((mm, i) => im.setMatrixAt(i, mm))
+      im.castShadow = true
+      im.receiveShadow = true
+      im.computeBoundingSphere()
+      return im
+    })
+  }, [model, site])
+  useEffect(() => {
+    gl.shadowMap.needsUpdate = true
+    return () => meshes.forEach((im) => im.dispose())
+  }, [gl, meshes])
+  return (
+    <>
+      {meshes.map((im) => (
+        <primitive key={im.uuid} object={im} />
+      ))}
+    </>
+  )
+}
+
+/**
+ * Muro baixo em volta do loteamento, como nas imagens de lançamento: segue o
+ * contorno e abre onde uma rua atravessa a divisa (nenhuma quadra ou área a
+ * até ~26 m para dentro daquele ponto).
+ */
+const MURO = { altura: 2.2, espessura: 0.25, passo: 2 }
+
+function Muro({ site }: { site: SiteData }) {
+  const mesh = useMemo(() => {
+    const solid = [...site.quadras.map((q) => offsetPoly(q.poly, CALCADA + 0.5)), ...site.areas.map((a) => a.poly)]
+    const sgn = Math.sign(signedArea(site.outline)) || 1
+    const segs: { x: number; z: number; ang: number; len: number }[] = []
+    const o = site.outline
+    for (let k = 0; k < o.length; k++) {
+      const [ax, az] = o[k], [bx, bz] = o[(k + 1) % o.length]
+      const len = Math.hypot(bx - ax, bz - az)
+      if (len < 0.5) continue
+      const ex = (bx - ax) / len, ez = (bz - az) / len
+      // normal para dentro (offsetPoly usa a mesma convenção, com o sinal trocado)
+      const nx = -sgn * ez, nz = sgn * ex
+      const n = Math.max(1, Math.round(len / MURO.passo))
+      for (let t = 0; t < n; t++) {
+        const u = (t + 0.5) / n
+        const x = ax + (bx - ax) * u, z = az + (bz - az) * u
+        const wall = [3, 8, 14, 20, 26].some((d) => solid.some((p) => pointInPoly(x + nx * d, z + nz * d, p)))
+        if (wall) segs.push({ x: x + nx * 0.3, z: z + nz * 0.3, ang: Math.atan2(-ez, ex), len: len / n + 0.05 })
+      }
+    }
+    const geo = new THREE.BoxGeometry(1, 1, 1)
+    geo.translate(0, 0.5, 0)
+    const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: C.muro, roughness: 0.85 }), segs.length)
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3()
+    const up = new THREE.Vector3(0, 1, 0)
+    segs.forEach((g, i) => {
+      p.set(g.x, site.groundY(g.x, g.z) + LAYER.rua, g.z)
+      q.setFromAxisAngle(up, g.ang)
+      sc.set(g.len, MURO.altura, MURO.espessura)
+      im.setMatrixAt(i, m.compose(p, q, sc))
     })
     im.castShadow = true
     im.receiveShadow = true
@@ -251,18 +361,19 @@ function Trees({ site }: { site: SiteData }) {
 
 /** papel de cada vértice na malha dos lotes */
 const ROLE = { fill: 0, misto: 1 } as const
-const DIM = new THREE.Color('#5d5243')
-const LIGHT = new THREE.Color('#ffffff')
 
-/** cor de cada lote conforme status, filtro, hover e seleção */
+/** cor do status de cada lote (o shader mistura com gramado/tipo conforme a seção) */
 function lotColor(i: number, role: number, s: State, out: THREE.Color) {
+  return out.set(role === ROLE.misto ? LOT_COLORS.misto : LOT_COLORS[statusOf(LOTES[i], s)])
+}
+
+/** [clarear, apagar]: hover e seleção clareiam; fora do filtro fica quase terra */
+function lotFx(i: number, role: number, s: State): [number, number] {
   const lote = LOTES[i]
-  out.set(role === ROLE.misto ? LOT_COLORS.misto : LOT_COLORS[statusOf(lote, s)])
-  // fora do filtro: quase terra, ainda dá para ler o desenho das quadras
-  if (!matches(lote, s)) return out.lerp(DIM, 0.9)
-  if (s.selected === lote.id) return role === ROLE.fill ? out.lerp(LIGHT, 0.5) : out.set(BRAND_HEX.paper)
-  if (s.hovered === lote.id) return out.lerp(LIGHT, 0.3)
-  return out
+  if (!matches(lote, s)) return [0, 1]
+  if (s.selected === lote.id) return [role === ROLE.fill ? 0.45 : 1, 0]
+  if (s.hovered === lote.id) return [0.3, 0]
+  return [0, 0]
 }
 
 function centroid(p: Poly): [number, number] {
@@ -307,35 +418,51 @@ function Lotes({ site }: { site: SiteData }) {
     })
     geo.setAttribute('aTypeColor', new THREE.BufferAttribute(typeCol, 3))
     geo.setAttribute('aLotX', new THREE.BufferAttribute(lotX, 1))
-    const uniforms: LotUniforms = { uReveal: { value: 0 }, uStatus: { value: 0 }, uBare: { value: new THREE.Color(C.divisa) } }
+    geo.setAttribute('aFx', new THREE.BufferAttribute(new Float32Array(lotOf.length * 2), 2))
+    const uniforms: LotUniforms = {
+      uReveal: { value: 0 },
+      uType: { value: 0 },
+      uStatus: { value: 0 },
+      uBare: { value: new THREE.Color(C.terra) },
+      uLawn: { value: new THREE.Color(C.gramado) },
+    }
     return { geo, mat: makeGroundMaterial(false, uniforms), uniforms, lotOf: Int32Array.from(lotOf), role: Uint8Array.from(role) }
   }, [site])
 
-  // narrativa: terra nua no hero; na descida os lotes acendem na cor do tipo;
-  // a caminho da escolha passam para a cor do status
-  useFrame(() => {
+  // narrativa: na entrada os lotes "acendem" de oeste para leste em gramado verde;
+  // na seção do bairro ganham a cor do tipo; a partir da escolha, a do status
+  const t0 = useRef(-1)
+  useFrame(({ clock }) => {
+    if (t0.current < 0) t0.current = clock.elapsedTime
     const f = scrollState.f
-    uniforms.uReveal.value = Math.min(Math.max((f - 0.1) / 0.8, 0), 1)
-    uniforms.uStatus.value = Math.min(Math.max(f - (ESCOLHA - 1) - 0.15, 0) / 0.7, 1)
+    const clamp = (v: number) => Math.min(Math.max(v, 0), 1)
+    uniforms.uReveal.value = REDUCED_MOTION ? 1 : clamp((clock.elapsedTime - t0.current - 0.6) / 2.4)
+    uniforms.uType.value = clamp((f - 0.35) / 0.5) * (1 - clamp((f - 1.2) / 0.5))
+    uniforms.uStatus.value = clamp((f - (ESCOLHA - 1) - 0.15) / 0.7)
   })
 
   useEffect(() => {
     const attr = geo.getAttribute('color') as THREE.BufferAttribute
+    const fxAttr = geo.getAttribute('aFx') as THREE.BufferAttribute
     const arr = attr.array as Float32Array
+    const fx = fxAttr.array as Float32Array
     const c = new THREE.Color()
     const paint = () => {
       const s = getState()
       // uma cor por (lote, papel): calcula uma vez e copia para os vértices
-      const cache = new Map<number, THREE.Color>()
+      const cache = new Map<number, [THREE.Color, [number, number]]>()
       for (let v = 0; v < lotOf.length; v++) {
         const k = lotOf[v] * 2 + role[v]
-        let col = cache.get(k)
-        if (!col) cache.set(k, (col = lotColor(lotOf[v], role[v], s, c).clone()))
-        arr[v * 3] = col.r
-        arr[v * 3 + 1] = col.g
-        arr[v * 3 + 2] = col.b
+        let e = cache.get(k)
+        if (!e) cache.set(k, (e = [lotColor(lotOf[v], role[v], s, c).clone(), lotFx(lotOf[v], role[v], s)]))
+        arr[v * 3] = e[0].r
+        arr[v * 3 + 1] = e[0].g
+        arr[v * 3 + 2] = e[0].b
+        fx[v * 2] = e[1][0]
+        fx[v * 2 + 1] = e[1][1]
       }
       attr.needsUpdate = true
+      fxAttr.needsUpdate = true
     }
     paint()
     const unsub = subscribe(paint)
@@ -349,8 +476,8 @@ function Lotes({ site }: { site: SiteData }) {
   const centers = useMemo(() => site.lotes.map((l) => centroid(l.poly)), [site])
   const lotAt = (e: ThreeEvent<PointerEvent | MouseEvent>) => (e.faceIndex == null ? null : LOTES[lotOf[e.faceIndex * 3]])
 
-  // na vista do lote o mapa não responde
-  const active = useStore((s) => s.mapActive && !s.vista)
+  // o mapa responde em qualquer seção; só na vista do lote não
+  const active = useStore((s) => !s.vista)
   const onMove = (e: ThreeEvent<PointerEvent>) => {
     if (!active) return
     e.stopPropagation()
@@ -387,7 +514,7 @@ function LotBadges({ site, centers }: { site: SiteData; centers: [number, number
   const hovered = useStore((s) => s.hovered)
   const selected = useStore((s) => s.selected)
   const overrides = useStore((s) => s.overrides)
-  const active = useStore((s) => s.mapActive && !s.vista)
+  const active = useStore((s) => !s.vista)
   if (!active) return null
   // o lote escolhido já tem o card (e a casa): a etiqueta fica só para o hover nos outros
   const ids = hovered && hovered !== selected ? [hovered] : []
@@ -452,6 +579,7 @@ export default function Loteamento({ site }: { site: SiteData }) {
       <mesh geometry={solid} material={matSolid} receiveShadow />
       <Lotes site={site} />
       <Trees site={site} />
+      <Muro site={site} />
     </group>
   )
 }

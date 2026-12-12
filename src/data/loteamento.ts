@@ -45,7 +45,7 @@ export const STATUS_LABEL: Record<Status, string> = {
 }
 export const TIPO_LABEL: Record<Tipo, string> = { residencial: 'Residencial', misto: 'Misto (res./com.)' }
 export const MODELO_LABEL: Record<Lote['modelo_casa'], string> = {
-  terrea: 'Casa térrea',
-  sobrado: 'Sobrado',
+  terrea: 'Sobrado moderno',
+  sobrado: 'Sobrado moderno',
   comercial: 'Comercial / misto',
 }

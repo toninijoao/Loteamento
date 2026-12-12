@@ -183,7 +183,11 @@ p { line-height: 1.65; }
 .filtros__rodape .dot { width: 10px; height: 10px; }
 
 .lista { display: none; }
-.lot-card { position: relative; width: 300px; padding: 26px 26px 24px; }
+.lot-card {
+  position: fixed; z-index: 4; right: clamp(56px, 6vw, 96px); top: 50%; margin-top: -210px;
+  width: 300px; padding: 26px 26px 24px; animation: card-in .6s .5s both;
+}
+@keyframes card-in { from { opacity: 0; transform: translateY(14px); } }
 .lot-card h3 { font-family: var(--display); font-weight: 400; font-size: 40px; line-height: .95; letter-spacing: .01em; }
 .lot-card .eyebrow { margin-bottom: 8px; }
 .lot-card__close {
@@ -197,9 +201,20 @@ p { line-height: 1.65; }
 .lot-card__cta { width: 100%; }
 .lot-card__acoes { display: grid; gap: 8px; }
 
-/* vista do lote: os cards saem e fica só uma barra discreta */
-.copy, .lot-card { transition: opacity .5s; }
-.escolha--vista .copy, .escolha--vista .lot-card { opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
+/* lote em foco (de qualquer seção): o texto da seção sai e ficam a casa e o card;
+   na vista do lote sai também o card e fica só uma barra discreta */
+.copy, .lot-card, .scroll-hint, .panel::before { transition: opacity .5s; }
+.story--foco .copy, .story--foco .scroll-hint, .story--vista .lot-card { opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
+.story--foco .panel::before { opacity: 0; }
+
+/* convite do hero: o mapa é clicável em qualquer seção */
+.hint-3d {
+  display: inline-flex; align-items: center; gap: 10px; margin-top: 28px; padding: 9px 16px 9px 12px; border-radius: 999px;
+  font-size: 13px; font-weight: 600; letter-spacing: .02em; text-shadow: none;
+  background: rgba(20, 16, 12, .35); border: 1px solid rgba(255, 255, 255, .35); backdrop-filter: blur(8px);
+}
+.hint-3d i { width: 10px; height: 10px; border-radius: 50%; background: var(--brand-sun); box-shadow: 0 0 0 0 var(--brand-sun); animation: pulse 2s infinite; }
+@keyframes pulse { 70% { box-shadow: 0 0 0 10px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
 .vista-bar {
   position: fixed; left: 50%; bottom: clamp(20px, 5vh, 40px); transform: translateX(-50%);
   display: flex; align-items: center; gap: 24px; padding: 14px 14px 14px 26px; border-radius: 999px; z-index: 4;
@@ -277,9 +292,9 @@ p { line-height: 1.65; }
   .lista label { display: grid; gap: 4px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
   .lista select { font: inherit; font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; padding: 10px; border-radius: 10px; border: 1px solid color-mix(in oklch, var(--brand-ink) 15%, transparent); background: rgba(255, 255, 255, .75); color: var(--brand-ink); min-width: 0; }
   .seg__opt { font-size: 12px; padding: 7px 6px; }
-  /* no celular o card do lote ocupa o lugar dos filtros */
-  .escolha--sel .copy { display: none; }
-  .lot-card { width: 100%; }
+  /* no celular o card do lote fica embaixo, no lugar do texto da seção */
+  .lot-card { left: 16px; right: 16px; top: auto; bottom: 16px; margin: 0; width: auto; }
+  .hint-3d { margin-top: 16px; font-size: 12px; }
   .lot-card h3 { font-size: 34px; }
   .vista-bar { left: 16px; right: 16px; width: auto; transform: none; border-radius: 18px; gap: 12px; padding: 12px 12px 12px 18px; animation-name: vista-in-m; }
   .vista-bar .btn { padding: 12px 16px; white-space: nowrap; }

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { LOTES, MODELO_LABEL, STATUS_LABEL, TIPO_LABEL, type Status } from '../data/loteamento'
-import { getState, loteById, matches, select, setFilters, setMapActive, setVista, statusOf, toggleStatus, useStore } from '../state/store'
+import { getState, loteById, matches, select, setFilters, setVista, statusOf, toggleStatus, unfocus, useStore } from '../state/store'
 import { scrollToSection } from '../lib/scroll'
 
 const STATUS_ORDER: Status[] = ['disponivel', 'reservado', 'vendido']
@@ -115,17 +114,18 @@ function Filtros() {
   )
 }
 
-/** Card do lote escolhido no mapa. */
-function LoteCard() {
+/** Card do lote em foco: fixo sobre a cena, aparece em qualquer seção. */
+export function LoteCard() {
   const selected = useStore((s) => s.selected)
+  const focused = useStore((s) => s.focused)
   useStore((s) => s.overrides) // re-render quando uma reserva muda o status
   const lote = loteById(selected)
-  if (!lote) return null
+  if (!lote || !focused) return null
   const status = statusOf(lote)
   const livre = status === 'disponivel'
   return (
     <aside className="glass lot-card" aria-live="polite">
-      <button type="button" className="lot-card__close" aria-label="Fechar" onClick={() => select(null)}>
+      <button type="button" className="lot-card__close" aria-label="Fechar" onClick={unfocus}>
         ×
       </button>
       <p className="eyebrow">Quadra {lote.quadra}</p>
@@ -158,9 +158,10 @@ function LoteCard() {
 }
 
 /** barra da vista do lote: os cards saem e fica só o horizonte */
-function VistaBar() {
+export function VistaBar() {
   const lote = loteById(useStore((s) => s.selected))
-  if (!lote) return null
+  const vista = useStore((s) => s.vista)
+  if (!lote || !vista) return null
   return (
     <div className="glass vista-bar" role="status">
       <span>
@@ -177,28 +178,9 @@ function VistaBar() {
 }
 
 export default function Escolha() {
-  const hasSel = useStore((s) => s.selected != null)
-  const vista = useStore((s) => s.vista)
-
-  // o mapa só responde ao mouse com esta seção ocupando o meio da tela
-  useEffect(() => {
-    const st = ScrollTrigger.create({
-      trigger: '#escolha',
-      start: 'top 45%',
-      end: 'bottom 55%',
-      onToggle: (self) => setMapActive(self.isActive),
-    })
-    return () => {
-      st.kill()
-      setMapActive(false)
-    }
-  }, [])
-
   return (
-    <section className={`panel panel--left panel--bottom escolha${hasSel ? ' escolha--sel' : ''}${vista ? ' escolha--vista' : ''}`} id="escolha">
+    <section className="panel panel--left panel--bottom escolha" id="escolha">
       <Filtros />
-      <LoteCard />
-      {vista && <VistaBar />}
     </section>
   )
 }
