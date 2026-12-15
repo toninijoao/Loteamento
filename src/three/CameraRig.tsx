@@ -4,7 +4,7 @@ import gsap from 'gsap'
 import { useFrame } from '@react-three/fiber'
 import { scrollState } from '../lib/scroll'
 import { getState, loteById, subscribe } from '../state/store'
-import { houseHeight } from './Casa'
+import { casaPlacement, houseHeight } from './Casa'
 import { RIVER_POINTS, SITE, SITE_FRAME } from './env'
 
 /**
@@ -191,21 +191,34 @@ function freeBox(portrait: boolean): Shot['box'] {
 }
 
 /**
- * Voo até o lote escolhido (de qualquer seção): a câmera vem pela rua, um pouco
- * de lado, para ver a fachada e o volume da casa, na área livre ao lado do card.
+ * Voo até o lote escolhido (de qualquer seção): a câmera para do outro lado da rua,
+ * de frente para a fachada e pouco acima da altura de um pedestre, como na foto de
+ * uma casa pronta. Enquadra a casa, o jardim da frente e a calçada, na área livre ao
+ * lado do card.
  */
 function focusPose(id: string, fov: number, aspect: number): Pose | null {
   const fr = SITE_FRAME.lots.get(id)
   const lote = loteById(id)
   if (!fr || !lote) return null
-  const [cx, cz] = fr.center
-  const y = SITE_FRAME.groundY(cx, cz)
-  const r = Math.max(fr.width, fr.depth) / 2 + 1
-  const pts = [-1, 1].flatMap((sx) => [-1, 1].map((sz) => new THREE.Vector3(cx + sx * r, y, cz + sz * r)))
-  pts.push(new THREE.Vector3(cx, y + houseHeight(lote) + 2, cz))
-  const az = (Math.atan2(-fr.inward[0], -fr.inward[1]) / DEG) + 28
-  const shot: Shot = { section: 'escolha', az, tilt: 54, fit: 'contain', box: freeBox(aspect < 0.85) }
-  return solve(shot, pts, fov, aspect, r * 4)
+  const pl = casaPlacement(fr)
+  const [fx, fz] = fr.front
+  const [ix, iz] = fr.inward
+  // eixo ao longo da testada
+  const ax = -iz, az0 = ix
+  const y = SITE_FRAME.groundY(fx, fz)
+  const at = (u: number, v: number, h: number) => new THREE.Vector3(fx + ax * u + ix * v, y + h, fz + az0 * u + iz * v)
+  const hw = fr.width / 2 + 0.6
+  const pts = [
+    // testada e calçada
+    at(-hw, -1.5, 0.9), at(hw, -1.5, 0.9),
+    // a casa inteira, do chão ao topo
+    at(-pl.w / 2, pl.recuo, 0.9), at(pl.w / 2, pl.recuo, 0.9),
+    at(-pl.w / 2, pl.recuo, pl.h + 1.6), at(pl.w / 2, pl.recuo, pl.h + 1.6),
+  ]
+  // de frente para a fachada, do outro lado da rua
+  const az = Math.atan2(-ix, -iz) / DEG
+  const shot: Shot = { section: 'escolha', az, tilt: 76, fit: 'contain', box: freeBox(aspect < 0.85) }
+  return solve(shot, pts, fov, aspect, 40)
 }
 
 /**
@@ -219,7 +232,7 @@ function vistaPose(id: string) {
   if (!fr || !lote) return null
   const [cx, cz] = fr.center
   const y = SITE_FRAME.groundY(cx, cz)
-  const eye = new THREE.Vector3(cx, y + Math.max(15, houseHeight(lote) + 8), cz)
+  const eye = new THREE.Vector3(cx, y + Math.max(15, houseHeight(fr) + 8), cz)
   const [rx, rz, dy] = RIVER_POINTS.reduce((a, b) => (Math.hypot(b[0] - cx, b[1] - cz) < Math.hypot(a[0] - cx, a[1] - cz) ? b : a))
   // mira um pouco acima da água: o horizonte e o céu entram no quadro
   return { eye, look: new THREE.Vector3(rx, y + dy * 0.35, rz) }

@@ -6,6 +6,7 @@ import gsap from 'gsap'
 import { scrollState } from '../lib/scroll'
 import { LITE, REDUCED_MOTION } from '../lib/quality'
 import { useModel } from './models'
+import { SITE_FRAME } from './env'
 import { CAPITULOS } from '../ui/Indice'
 import { LOTES, STATUS_LABEL } from '../data/loteamento'
 import { getState, matches, select, setHovered, statusOf, subscribe, useStore, type State } from '../state/store'
@@ -396,6 +397,39 @@ function Trees({ site }: { site: SiteData }) {
     gl.shadowMap.needsUpdate = true
     return () => meshes.forEach((im) => im.dispose())
   }, [gl, meshes])
+
+  // lote em foco: as árvores da calçada entre a câmera (do outro lado da rua) e a
+  // fachada somem, para a casa aparecer inteira
+  useEffect(() => {
+    if (!meshes.length) return
+    const base = Array.from({ length: meshes[0].count }, (_, i) => meshes[0].getMatrixAt(i, new THREE.Matrix4()).clone())
+    const pos = base.map((m) => new THREE.Vector3().setFromMatrixPosition(m))
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0)
+    let hidden: number[] = []
+    const sync = () => {
+      const s = getState()
+      const fr = s.focused && s.selected ? SITE_FRAME.lots.get(s.selected) : undefined
+      const next: number[] = []
+      if (fr) {
+        const [fx, fz] = fr.front, [ix, iz] = fr.inward
+        pos.forEach((p, i) => {
+          const dx = p.x - fx, dz = p.z - fz
+          const v = dx * ix + dz * iz, u = Math.abs(dx * -iz + dz * ix)
+          if (v > -16 && v < 3 && u < fr.width / 2 + 4) next.push(i)
+        })
+      }
+      if (next.join() === hidden.join()) return
+      for (const im of meshes) {
+        hidden.forEach((i) => im.setMatrixAt(i, base[i]))
+        next.forEach((i) => im.setMatrixAt(i, zero))
+        im.instanceMatrix.needsUpdate = true
+      }
+      hidden = next
+      gl.shadowMap.needsUpdate = true
+    }
+    sync()
+    return subscribe(sync)
+  }, [meshes, gl])
   return (
     <>
       {meshes.map((im) => (
@@ -468,7 +502,8 @@ function lotFx(i: number, role: number, s: State): [number, number] {
   const lote = LOTES[i]
   if (!matches(lote, s)) return [0, 1]
   if (s.highlightArea && lote.area_m2 !== s.highlightArea) return [0, 0.75]
-  if (s.selected === lote.id) return [role === ROLE.fill ? 0.45 : 1, 0]
+  // com a casa construída no lote, o gramado fica natural: só o contorno marca a seleção
+  if (s.selected === lote.id) return [role === ROLE.fill ? (s.focused ? 0 : 0.45) : 1, 0]
   if (s.hovered === lote.id) return [0.3, 0]
   return [0, 0]
 }

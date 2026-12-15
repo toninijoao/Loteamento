@@ -28,6 +28,8 @@ type Spec = {
   keep?: (material: string, box: THREE.Box3) => boolean
   /** centraliza também em z, sem girar (árvores) */
   center?: boolean
+  /** endireita o modelo: gira em y até as paredes ficarem paralelas aos eixos */
+  align?: boolean
 }
 
 export const MODELS = {
@@ -37,6 +39,8 @@ export const MODELS = {
     unit: 0.001,
     // o plano de chão do modelo (o nosso lote já tem gramado)
     keep: (m) => m !== 'Area_Light_1200_Lumen_White_0',
+    // no arquivo a casa está girada ~25° em relação aos eixos
+    align: true,
   },
   /** uma árvore do jardim de "Minimalist House Scene Architecture Design", andikapratamaw (tronco + copa, ~6 mil triângulos) */
   arvore: {
@@ -82,6 +86,41 @@ function keepFoliageAtDistance(material: THREE.Material) {
       #include <alphatest_fragment>`,
     )
   }
+}
+
+/**
+ * Giro em y (rad) que deixa as paredes do modelo paralelas aos eixos x e z: soma o
+ * comprimento das arestas horizontais por direção (módulo 90°) e acha o pico, com
+ * resolução de 0,1°. Devolve o menor giro (entre -45° e 45°).
+ */
+function wallAngle(parts: BakedPart[]) {
+  const BINS = 900
+  const hist = new Float64Array(BINS)
+  for (const { geometry } of parts) {
+    const pos = geometry.getAttribute('position')
+    const idx = geometry.index!
+    for (let t = 0; t < idx.count; t += 3) {
+      for (let e = 0; e < 3; e++) {
+        const i = idx.getX(t + e), j = idx.getX(t + ((e + 1) % 3))
+        const dx = pos.getX(j) - pos.getX(i), dy = pos.getY(j) - pos.getY(i), dz = pos.getZ(j) - pos.getZ(i)
+        const len = Math.hypot(dx, dz)
+        if (len < 0.05 || Math.abs(dy) > 0.05 * len) continue
+        const a = (((Math.atan2(dz, dx) * 180) / Math.PI) % 90 + 90) % 90
+        hist[Math.floor(a * 10) % BINS] += len
+      }
+    }
+  }
+  // pico suavizado (±0,5°), para não cair num bin isolado
+  let best = 0, bestV = -1
+  for (let b = 0; b < BINS; b++) {
+    let v = 0
+    for (let k = -5; k <= 5; k++) v += hist[(b + k + BINS) % BINS]
+    if (v > bestV) (bestV = v), (best = b)
+  }
+  let deg = (best + 0.5) / 10
+  if (deg > 45) deg -= 90
+  // makeRotationY(θ) diminui o ângulo atan2(z, x) em θ: girar por deg leva o pico a 0°
+  return (deg * Math.PI) / 180
 }
 
 /** cada .glb é baixado e decodificado uma vez, mesmo servindo a mais de um modelo */
@@ -130,15 +169,21 @@ async function bake(spec: Spec): Promise<BakedModel> {
   })
 
   const parts: BakedPart[] = []
-  const bounds = new THREE.Box3()
   for (const { material, geos } of groups.values()) {
     const geometry = mergeGeometries(geos, false)
     geos.forEach((g) => g.dispose())
     if (!geometry) continue
-    geometry.computeBoundingBox()
-    bounds.union(geometry.boundingBox!)
     if (material.alphaTest > 0) keepFoliageAtDistance(material)
     parts.push({ geometry, material })
+  }
+  if (spec.align) {
+    const rot = new THREE.Matrix4().makeRotationY(wallAngle(parts))
+    for (const p of parts) p.geometry.applyMatrix4(rot)
+  }
+  const bounds = new THREE.Box3()
+  for (const p of parts) {
+    p.geometry.computeBoundingBox()
+    bounds.union(p.geometry.boundingBox!)
   }
 
   // normaliza: x centrado, base em 0, fachada (o lado +z do modelo) em z = 0 e
