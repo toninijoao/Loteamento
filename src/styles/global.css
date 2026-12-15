@@ -161,6 +161,18 @@ p { line-height: 1.65; }
 .itens h4 { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
 .itens p { font-size: 14px; line-height: 1.5; }
 .nota { margin-top: 16px; font-size: 12px; }
+/* aviso legal no pé do card: separado por um fio, com selo "i", letra miúda */
+.aviso {
+  display: flex; align-items: flex-start; gap: 8px;
+  margin-top: 32px; padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  font-size: 11.5px; line-height: 1.45; letter-spacing: .01em; opacity: .62;
+}
+.aviso i {
+  flex: none; display: grid; place-items: center; width: 15px; height: 15px; margin-top: 1px;
+  border: 1px solid currentColor; border-radius: 50%;
+  font: 700 9.5px/1 Georgia, serif; font-style: normal;
+}
 
 /* ---------------------------------------------------------- como usar o mapa */
 .passos { padding: 0; margin: 4px 0 6px; list-style: none; counter-reset: passo; display: grid; gap: 8px; font-size: 14px; }

@@ -193,20 +193,23 @@ export default function Sections({ attribution }: { attribution: string }) {
 
       <section className="panel panel--left" id="rio">
         <div className="glass copy copy--wide" data-reveal>
-          <p className="eyebrow">Localização &amp; Lazer</p>
-          <h2>Vila Tibiriçá, <span className="hl">Piraju/SP</span></h2>
-          <p>Um novo horizonte para você em uma das regiões mais promissoras de Piraju — cidade referência em qualidade de vida no interior de São Paulo.</p>
+          <p className="eyebrow">Lazer à beira-rio</p>
+          <h2>O Rio Paranapanema a poucos <span className="hl">passos</span></h2>
+          <p>O loteamento fica no alto, com o rio logo a leste: fim de tarde na beira d’água e o pôr do sol sobre o Paranapanema como parte da rotina.</p>
           <div className="itens">
             <div>
-              <h4>Conveniência urbana</h4>
-              <p>Defronte ao Bairro Jardim Planalto e ao lado do Bairro Dr. José Ribeiro. Próximo a escolas, creches e comércios essenciais.</p>
+              <h4>Marina a poucos metros</h4>
+              <p>Um convite para navegar com a família.</p>
             </div>
             <div>
-              <h4>Lazer e Rio Paranapanema</h4>
-              <p>A poucos metros da marina de embarcações da região — um convite para navegar e curtir momentos com a família.</p>
+              <h4>Verde de frente para o rio</h4>
+              <p>Área verde para caminhar com vista.</p>
             </div>
           </div>
-          <p className="muted nota">A marina é um ponto turístico e de lazer da região e não faz parte do loteamento.</p>
+          <p className="aviso" role="note">
+            <i aria-hidden="true">i</i>
+            <span>A marina é um ponto turístico e de lazer da região e não faz parte do loteamento.</span>
+          </p>
         </div>
       </section>
 
