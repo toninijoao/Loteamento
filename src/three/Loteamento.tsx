@@ -505,6 +505,8 @@ function lotFx(i: number, role: number, s: State): [number, number] {
   // com a casa construída no lote, o gramado fica natural: só o contorno marca a seleção
   if (s.selected === lote.id) return [role === ROLE.fill ? (s.focused ? 0 : 0.45) : 1, 0]
   if (s.hovered === lote.id) return [0.3, 0]
+  // na lista de reserva: fica mais claro, para achar os escolhidos no mapa
+  if (s.carrinho.includes(lote.id)) return [role === ROLE.fill ? 0.5 : 0.3, 0]
   return [0, 0]
 }
 
@@ -721,17 +723,47 @@ function Lotes({ site }: { site: SiteData }) {
   )
 }
 
+/** agrupa ids de lote por quadra (índices em LOTES, em ordem de número) */
+function porQuadra(ids: string[]) {
+  const grupos = new Map<string, number[]>()
+  for (const id of ids) {
+    const i = LOTES.findIndex((l) => l.id === id)
+    if (i < 0) continue
+    const q = LOTES[i].quadra
+    grupos.set(q, [...(grupos.get(q) ?? []), i])
+  }
+  return [...grupos].map(([quadra, idx]) => ({ quadra, idx: idx.sort((m, n) => LOTES[m].numero - LOTES[n].numero) }))
+}
+
 /** etiquetas flutuantes ancoradas no lote: a do hover e a do lote escolhido */
 function LotBadges({ site, centers }: { site: SiteData; centers: [number, number][] }) {
   const hovered = useStore((s) => s.hovered)
   const selected = useStore((s) => s.selected)
   const overrides = useStore((s) => s.overrides)
+  const carrinho = useStore((s) => s.carrinho)
+  const focused = useStore((s) => s.focused)
   const active = useStore((s) => !s.vista)
   if (!active) return null
   // o lote escolhido já tem o card (e a casa): a etiqueta fica só para o hover nos outros
   const ids = hovered && hovered !== selected ? [hovered] : []
+  // marquinha "✓" nos lotes da lista de reserva (menos o do hover, que já tem a etiqueta,
+  // e o que está aberto com a casa)
+  const marcas = carrinho.filter((id) => !ids.includes(id) && !(focused && id === selected))
   return (
     <>
+      {porQuadra(marcas).map(({ quadra, idx }) => {
+        // lotes vizinhos da mesma quadra: uma marquinha só, no meio deles
+        const x = idx.reduce((t, i) => t + centers[i][0], 0) / idx.length
+        const z = idx.reduce((t, i) => t + centers[i][1], 0) / idx.length
+        const nums = idx.map((i) => String(LOTES[i].numero).padStart(2, '0')).join(' · ')
+        return (
+          <Html key={`c-${quadra}`} position={[x, site.groundY(x, z) + 1.5, z]} center zIndexRange={[4, 0]} style={{ pointerEvents: 'none' }}>
+            <div className="badge badge--carrinho">
+              ✓ {quadra}-{nums}
+            </div>
+          </Html>
+        )
+      })}
       {ids.map((id) => {
         const i = LOTES.findIndex((l) => l.id === id)
         if (i < 0) return null
@@ -740,7 +772,7 @@ function LotBadges({ site, centers }: { site: SiteData; centers: [number, number
         const st = overrides[id] ?? lote.status
         return (
           <Html key={id} position={[x, site.groundY(x, z) + 1.5, z]} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
-            <div className={`badge badge--${st}${id === selected ? ' badge--sel' : ''}`}>
+            <div className={`badge badge--${st}${id === selected ? ' badge--sel' : ''}${carrinho.includes(id) ? ' badge--na-lista' : ''}`}>
               <strong>
                 Quadra {lote.quadra} · Lote {String(lote.numero).padStart(2, '0')}
               </strong>

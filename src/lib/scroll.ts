@@ -112,6 +112,8 @@ function paginate(data: { deltaY: number; event: WheelEvent | TouchEvent }) {
   const lenis = lenisRef
   const e = data.event
   if (!lenis || !e.type.includes('wheel') || e.ctrlKey || !data.deltaY) return true
+  // área com rolagem própria (ex.: lista de lotes da reserva): o Lenis deixa nativo
+  if (e.target instanceof Element && e.target.closest('[data-lenis-prevent]')) return true
   // com um lote em foco ou na vista do lote, a câmera manda: scroll normal
   const st = getState()
   if (st.focused || st.vista) {

@@ -30,9 +30,33 @@ export type State = {
   highlightArea: 160 | 250 | null
   /** status alterados no navegador (reservas feitas pelo formulário) */
   overrides: Record<string, Status>
+  /** lotes escolhidos para reservar juntos, na ordem em que foram adicionados */
+  carrinho: string[]
 }
 
 const STORAGE_KEY = 'alto-beira-rio:reservas'
+const CART_KEY = 'alto-beira-rio:carrinho'
+
+function loadCart(overrides: Record<string, Status>): string[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CART_KEY) ?? '[]') as string[]
+    // só lotes que ainda existem e continuam disponíveis
+    return parsed.filter((id) => {
+      const i = LOTE_INDEX.get(id)
+      return i != null && (overrides[id] ?? LOTES[i].status) === 'disponivel'
+    })
+  } catch {
+    return []
+  }
+}
+
+function save(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    /* modo privado: fica só na memória */
+  }
+}
 
 function loadOverrides(): Record<string, Status> {
   try {
@@ -52,7 +76,12 @@ let state: State = {
   selected: null,
   filters: { status: { disponivel: true, reservado: true, vendido: true }, area: 'todos', tipo: 'todos' },
   highlightArea: null,
-  overrides: typeof window === 'undefined' ? {} : loadOverrides(),
+  overrides: {},
+  carrinho: [],
+}
+if (typeof window !== 'undefined') {
+  state.overrides = loadOverrides()
+  state.carrinho = loadCart(state.overrides)
 }
 
 const listeners = new Set<() => void>()
@@ -115,18 +144,43 @@ export const setHighlightArea = (a: State['highlightArea']) => {
 export const toggleStatus = (st: Status) =>
   setFilters({ status: { ...state.filters.status, [st]: !state.filters.status[st] } })
 
-/** marca o lote como reservado (só se estiver disponível); devolve se deu certo */
-export function reserve(id: string): boolean {
+// ---------------------------------------------------------------- reserva de vários lotes
+
+export const inCart = (id: string, s: State = state) => s.carrinho.includes(id)
+
+function setCart(carrinho: string[]) {
+  save(CART_KEY, carrinho)
+  set({ carrinho })
+}
+
+/** põe o lote na reserva (só disponível); devolve se entrou */
+export function addToCart(id: string): boolean {
   const lote = loteById(id)
   if (!lote || statusOf(lote) !== 'disponivel') return false
-  const overrides = { ...state.overrides, [id]: 'reservado' as Status }
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(overrides))
-  } catch {
-    /* modo privado: fica só na memória */
-  }
-  set({ overrides })
+  if (!inCart(id)) setCart([...state.carrinho, id])
   return true
+}
+export const removeFromCart = (id: string) => {
+  if (inCart(id)) setCart(state.carrinho.filter((x) => x !== id))
+}
+export const toggleCart = (id: string) => (inCart(id) ? removeFromCart(id) : addToCart(id))
+export const clearCart = () => setCart([])
+
+/**
+ * Reserva de uma vez todos os lotes da lista que ainda estão disponíveis e
+ * esvazia a lista. Devolve os ids reservados.
+ */
+export function reserveCart(): string[] {
+  const ok = state.carrinho.filter((id) => {
+    const lote = loteById(id)
+    return lote != null && statusOf(lote) === 'disponivel'
+  })
+  const overrides = { ...state.overrides }
+  for (const id of ok) overrides[id] = 'reservado'
+  save(STORAGE_KEY, overrides)
+  save(CART_KEY, [])
+  set({ overrides, carrinho: [] })
+  return ok
 }
 
 // só em dev: permite selecionar lotes pelo console / Playwright

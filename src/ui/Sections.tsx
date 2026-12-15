@@ -132,6 +132,7 @@ export default function Sections({ attribution }: { attribution: string }) {
   useReleaseFocusOnScroll()
   const foco = useStore((s) => s.focused && s.selected != null)
   const vista = useStore((s) => s.vista)
+  const nCarrinho = useStore((s) => s.carrinho.length)
   const noHero = useScrolledPast(0.6)
   // o convite "role para conhecer" some depois de uma ou duas roladas
   const rolou = useScrolledPast(0.12)
@@ -139,7 +140,9 @@ export default function Sections({ attribution }: { attribution: string }) {
     <main className={`story${foco ? ' story--foco' : ''}${vista ? ' story--vista' : ''}`}>
       <header className={`topbar${noHero ? '' : ' topbar--hero'}`}>
         <img src="/ref/logo-beira-rio-horizontal.png" alt="Loteamento Alto Beira Rio" className="topbar__logo" />
-        <a href="#reserva" className="btn btn--ghost" onClick={go('reserva')}>Reserve agora</a>
+        <a href="#reserva" className="btn btn--ghost" onClick={go('reserva')}>
+          {nCarrinho > 0 ? `Reservar (${nCarrinho} ${nCarrinho === 1 ? 'lote' : 'lotes'})` : 'Reserve agora'}
+        </a>
       </header>
 
       <Indice />

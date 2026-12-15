@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { LOTES, MODELO_LABEL, STATUS_LABEL, TIPO_LABEL, type Status } from '../data/loteamento'
-import { getState, loteById, matches, select, setFilters, setVista, statusOf, toggleStatus, unfocus, useStore } from '../state/store'
+import { getState, loteById, matches, select, setFilters, setVista, statusOf, toggleCart, toggleStatus, unfocus, useStore } from '../state/store'
 import { scrollToSection } from '../lib/scroll'
 
 const STATUS_ORDER: Status[] = ['disponivel', 'reservado', 'vendido']
@@ -93,7 +93,7 @@ function Filtros() {
         </li>
         <li>Veja a casa surgir e a vista para o rio</li>
         <li>
-          Clique em <strong>Reservar este lote</strong> — é gratuito
+          <strong>Adicione à reserva</strong> quantos lotes quiser — é gratuito
         </li>
       </ol>
       <div className="chips" role="group" aria-label="Status">
@@ -128,8 +128,10 @@ export function LoteCard() {
   const selected = useStore((s) => s.selected)
   const focused = useStore((s) => s.focused)
   useStore((s) => s.overrides) // re-render quando uma reserva muda o status
+  const carrinho = useStore((s) => s.carrinho)
   const lote = loteById(selected)
   if (!lote || !focused) return null
+  const naLista = carrinho.includes(lote.id)
   const status = statusOf(lote)
   const livre = status === 'disponivel'
   return (
@@ -152,8 +154,13 @@ export function LoteCard() {
       </dl>
       <div className="lot-card__acoes">
         {livre ? (
-          <button type="button" className="btn lot-card__cta" onClick={() => scrollToSection('reserva')}>
-            Reservar este lote
+          <button
+            type="button"
+            className={`btn lot-card__cta${naLista ? ' btn--na-lista' : ''}`}
+            aria-pressed={naLista}
+            onClick={() => toggleCart(lote.id)}
+          >
+            {naLista ? '✓ Na sua reserva · remover' : '+ Adicionar à reserva'}
           </button>
         ) : (
           <p className="muted">Este lote já está {status === 'vendido' ? 'vendido' : 'reservado'}. Escolha outro no mapa.</p>
@@ -161,6 +168,11 @@ export function LoteCard() {
         <button type="button" className="btn btn--soft lot-card__cta" onClick={() => setVista(true)}>
           Ver vista daqui
         </button>
+        {carrinho.length > 0 && (
+          <button type="button" className="link lot-card__ir" onClick={() => scrollToSection('reserva')}>
+            Reservar {carrinho.length} {carrinho.length === 1 ? 'lote escolhido' : 'lotes escolhidos'} →
+          </button>
+        )}
       </div>
     </aside>
   )
