@@ -58,7 +58,9 @@ const LANDSCAPE: Shot[] = [
 // retrato: o texto fica embaixo em todas as seções; olhando para o leste, a faixa
 // leste–oeste fica de pé e o rio no alto da tela
 const PORTRAIT: Shot[] = [
-  { section: 'inicio', az: -75, tilt: 32, box: [0.06, 0.94, 0.08, 0.95], fit: 'contain', river: 'nearest', card: 'bottom' },
+  // hero: o produto em destaque — olhando para o norte, a faixa leste–oeste deita na
+  // largura da tela e o loteamento ocupa toda a largura acima do título
+  { section: 'inicio', az: -15, tilt: 22, box: [0.02, 0.98, 0.09, 0.95], fit: 'width', card: 'bottom' },
   { section: 'tamanhos', az: -90, tilt: 30, box: [0.06, 0.94, 0.08, 0.95], fit: 'contain', card: 'bottom' },
   { section: 'bairro', az: 105, tilt: 38, box: [0.06, 0.94, 0.07, 0.95], fit: 'contain', region: [-80, 470], card: 'bottom' },
   { section: 'rio', az: 35, tilt: 36, box: [0.05, 0.95, 0.07, 0.95], fit: 'contain', region: [600, 800], river: 'all', card: 'bottom' },
