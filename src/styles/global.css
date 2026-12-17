@@ -40,7 +40,7 @@ html, body { background: #14110d; color: var(--brand-ink); font-family: var(--sa
   display: flex; align-items: center; justify-content: space-between;
   padding: 18px clamp(18px, 4vw, 48px);
 }
-.topbar__logo { height: 38px; width: auto; filter: drop-shadow(0 2px 10px rgba(0,0,0,.25)); transition: opacity .4s; }
+.topbar__logo { height: 58px; width: auto; filter: drop-shadow(0 2px 10px rgba(0,0,0,.25)); transition: opacity .4s; }
 /* no hero a logo grande já está na tela */
 .topbar--hero .topbar__logo { opacity: 0; }
 
@@ -127,7 +127,7 @@ p { line-height: 1.65; }
 .sonhos__titulo h2 { margin-bottom: 0; }
 .sonho { padding: 24px 24px 22px; display: grid; gap: 6px; }
 .sonho h3 { font-family: var(--display); font-weight: 400; font-size: 32px; line-height: 1; letter-spacing: .01em; }
-.sonho p { font-size: 15px; line-height: 1.5; }
+.sonho p { font-size: 15px; line-height: 1.5; margin-top: 10px; }
 .sonho__n { font-size: 12px; font-weight: 600; letter-spacing: .16em; color: var(--brand-green-dark); }
 
 /* ---------------------------------------------------------- dois tamanhos */
@@ -235,7 +235,14 @@ p { line-height: 1.65; }
 .escolha { gap: 20px; }
 .escolha .copy { max-width: 440px; }
 
-.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 12px; }
+.escolha__lead { font-size: 15px; line-height: 1.5; }
+.filtros {
+  display: grid; gap: 12px; margin-top: 18px; padding-top: 18px;
+  border-top: 1px solid color-mix(in oklch, var(--brand-ink) 12%, transparent);
+}
+.filtro { display: grid; gap: 6px; }
+.filtro__label { font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; opacity: .55; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {
   font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
   display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
@@ -246,7 +253,7 @@ p { line-height: 1.65; }
 .chip[aria-pressed='false'] .dot { filter: grayscale(1); }
 
 .seg {
-  display: flex; padding: 3px; margin-top: 8px; border-radius: 999px;
+  display: flex; padding: 3px; border-radius: 999px;
   background: color-mix(in oklch, var(--brand-ink) 7%, transparent);
 }
 .seg__opt {
@@ -255,7 +262,12 @@ p { line-height: 1.65; }
   transition: background .2s, opacity .2s;
 }
 .seg__opt[aria-checked='true'] { background: var(--brand-paper); opacity: 1; box-shadow: 0 1px 4px rgba(30, 20, 10, .12); }
-.filtros__rodape { margin-top: 14px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.filtros__rodape {
+  margin-top: 18px; padding-top: 14px; border-top: 1px solid color-mix(in oklch, var(--brand-ink) 12%, transparent);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px;
+}
+.filtros__rodape strong { font-size: 15px; }
+.filtros__rodape .muted { display: inline-flex; align-items: center; gap: 6px; }
 .filtros__rodape .dot { width: 10px; height: 10px; }
 
 .lista { display: none; }
@@ -384,15 +396,19 @@ p { line-height: 1.65; }
   .sonhos__titulo { grid-column: 1 / -1; }
   .sonho { padding: 14px 12px; }
   .sonho h3 { font-size: 22px; }
-  .sonho p { font-size: 12px !important; line-height: 1.4 !important; }
+  .sonho p { font-size: 12px !important; line-height: 1.4 !important; margin-top: 6px; }
   .legend--tipos { margin-top: 12px; }
-  .chips { margin: 10px 0 6px; flex-wrap: nowrap; gap: 6px; }
+  .escolha__lead { display: none; }
+  .filtros { margin-top: 10px; padding-top: 12px; gap: 8px; }
+  .filtro { gap: 4px; }
+  .filtro__label { font-size: 10px; }
+  .chips { flex-wrap: nowrap; gap: 6px; }
   .chip { font-size: 12px; padding: 6px 10px; gap: 6px; }
-  .seg { margin-top: 6px; }
   .escolha h2 { margin-bottom: 4px; }
   .filtros__rodape { display: none; }
   .lista { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 10px; }
-  .lista label { display: grid; gap: 4px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  .lista label { display: grid; gap: 4px; font-size: 10px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+  .lista label > span { opacity: .55; }
   .lista select { font: inherit; font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; padding: 10px; border-radius: 10px; border: 1px solid color-mix(in oklch, var(--brand-ink) 15%, transparent); background: rgba(255, 255, 255, .75); color: var(--brand-ink); min-width: 0; }
   .seg__opt { font-size: 12px; padding: 7px 6px; }
   /* no celular o card do lote fica embaixo, no lugar do texto da seção */
@@ -402,6 +418,6 @@ p { line-height: 1.65; }
   .vista-bar .btn { padding: 12px 16px; white-space: nowrap; }
 }
 @media (max-width: 720px) {
-  .topbar__logo { height: 30px; }
+  .topbar__logo { height: 42px; }
   .footer__legal { text-align: left; }
 }

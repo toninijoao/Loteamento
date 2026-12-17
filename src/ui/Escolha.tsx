@@ -87,38 +87,48 @@ function Filtros() {
       <h2>
         Escolha o seu <span className="hl">lote</span>
       </h2>
-      <ol className="passos">
-        <li>
-          Toque em um lote <strong>verde</strong> no mapa
-        </li>
-        <li>Veja a casa surgir e a vista para o rio</li>
-        <li>
-          <strong>Adicione à reserva</strong> quantos lotes quiser — é gratuito
-        </li>
-      </ol>
-      <div className="chips" role="group" aria-label="Status">
-        {STATUS_ORDER.map((st) => (
-          <button key={st} type="button" className="chip" aria-pressed={filters.status[st]} onClick={() => toggleStatus(st)}>
-            <i className={`dot dot--${st}`} /> {STATUS_LABEL[st]}
-          </button>
-        ))}
-      </div>
-      <Segmented
-        label="Tamanho"
-        value={filters.area}
-        options={[['todos', 'Todos os tamanhos'], [160, '160 m²'], [250, '250 m²']]}
-        onChange={(area) => setFilters({ area })}
-      />
-      <Segmented
-        label="Tipo"
-        value={filters.tipo}
-        options={[['todos', 'Todos os tipos'], ['residencial', 'Residencial'], ['misto', 'Misto']]}
-        onChange={(tipo) => setFilters({ tipo })}
-      />
-      <Lista />
-      <p className="muted filtros__rodape">
-        <i className="dot dot--misto" /> contorno laranja: lote misto · <strong>{total}</strong> {total === 1 ? 'lote' : 'lotes'} no filtro
+      <p className="escolha__lead">
+        Toque em um lote <strong>verde</strong> para ver a casa surgir. Reserve quantos quiser, sem custo.
       </p>
+      <div className="filtros">
+        <div className="filtro">
+          <span className="filtro__label">Status</span>
+          <div className="chips" role="group" aria-label="Status">
+            {STATUS_ORDER.map((st) => (
+              <button key={st} type="button" className="chip" aria-pressed={filters.status[st]} onClick={() => toggleStatus(st)}>
+                <i className={`dot dot--${st}`} /> {STATUS_LABEL[st]}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="filtro">
+          <span className="filtro__label">Tamanho</span>
+          <Segmented
+            label="Tamanho"
+            value={filters.area}
+            options={[['todos', 'Todos'], [160, '160 m²'], [250, '250 m²']]}
+            onChange={(area) => setFilters({ area })}
+          />
+        </div>
+        <div className="filtro">
+          <span className="filtro__label">Tipo</span>
+          <Segmented
+            label="Tipo"
+            value={filters.tipo}
+            options={[['todos', 'Todos'], ['residencial', 'Residencial'], ['misto', 'Misto']]}
+            onChange={(tipo) => setFilters({ tipo })}
+          />
+        </div>
+      </div>
+      <Lista />
+      <div className="filtros__rodape">
+        <span>
+          <strong>{total}</strong> {total === 1 ? 'lote' : 'lotes'} no filtro
+        </span>
+        <span className="muted">
+          <i className="dot dot--misto" /> contorno laranja = misto
+        </span>
+      </div>
     </div>
   )
 }
